@@ -40,6 +40,16 @@
     }
   </script>
 
+  <script>
+    // Aplica el tema guardado antes de dibujar (evita parpadeo)
+    (function () {
+      var m = 'system';
+      try { m = localStorage.getItem('hashishi_grow_theme') || 'system'; } catch (e) {}
+      var dark = m === 'dark' || (m === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+    })();
+  </script>
+
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Chart.js -->
@@ -110,12 +120,88 @@
         radial-gradient(circle at 75% 28%, rgba(217, 119, 6, 0.24) 0%, rgba(16, 185, 129, 0.14) 38%, rgba(6, 11, 9, 0.96) 85%),
         linear-gradient(135deg, #0b1612 0%, #141c17 50%, #1f160d 100%);
     }
+
+    /* ===== Tema claro dentro de la app (generado) ===== */
+    html:not(.dark) body { background-color: #eef3f0; color: #13201a; }
+    html:not(.dark) .themed [class*="from-slate-"] { background-image: none !important; background-color: #ffffff !important; }
+    html:not(.dark) .themed [class~="bg-gradient-to-r"][class*="to-emerald-950"] { background-image: none !important; background-color: #ffffff !important; }
+    html:not(.dark) .themed input, html:not(.dark) .themed select, html:not(.dark) .themed textarea { color-scheme: light; }
+    html:not(.dark) .themed .backdrop-blur-sm.fixed.inset-0 { background-color: rgba(15, 26, 21, 0.45) !important; }
+    html:not(.dark) .themed .shadow-xl, html:not(.dark) .themed .shadow-2xl { box-shadow: 0 10px 30px rgba(15, 26, 21, 0.12) !important; }
+    html:not(.dark) ::-webkit-scrollbar-track { background: #e6ede9; }
+    html:not(.dark) ::-webkit-scrollbar-thumb { background: #b9c6bf; }
+    html:not(.dark) .themed .bg-slate-800, html:not(.dark) .themed.bg-slate-800 { background-color:rgba(230,237,233,1) !important; }
+    html:not(.dark) .themed .bg-slate-800\/90, html:not(.dark) .themed.bg-slate-800\/90 { background-color:rgba(230,237,233,0.9) !important; }
+    html:not(.dark) .themed .bg-slate-900, html:not(.dark) .themed.bg-slate-900 { background-color:rgba(255,255,255,1) !important; }
+    html:not(.dark) .themed .bg-slate-900\/50, html:not(.dark) .themed.bg-slate-900\/50 { background-color:rgba(255,255,255,0.5) !important; }
+    html:not(.dark) .themed .bg-slate-900\/60, html:not(.dark) .themed.bg-slate-900\/60 { background-color:rgba(255,255,255,0.6) !important; }
+    html:not(.dark) .themed .bg-slate-900\/75, html:not(.dark) .themed.bg-slate-900\/75 { background-color:rgba(255,255,255,0.75) !important; }
+    html:not(.dark) .themed .bg-slate-900\/80, html:not(.dark) .themed.bg-slate-900\/80 { background-color:rgba(255,255,255,0.8) !important; }
+    html:not(.dark) .themed .bg-slate-900\/85, html:not(.dark) .themed.bg-slate-900\/85 { background-color:rgba(255,255,255,0.85) !important; }
+    html:not(.dark) .themed .bg-slate-900\/90, html:not(.dark) .themed.bg-slate-900\/90 { background-color:rgba(255,255,255,0.9) !important; }
+    html:not(.dark) .themed .bg-slate-925, html:not(.dark) .themed.bg-slate-925 { background-color:rgba(255,255,255,1) !important; }
+    html:not(.dark) .themed .bg-slate-925\/95, html:not(.dark) .themed.bg-slate-925\/95 { background-color:rgba(255,255,255,0.95) !important; }
+    html:not(.dark) .themed .bg-slate-950, html:not(.dark) .themed.bg-slate-950 { background-color:rgba(238,243,240,1) !important; }
+    html:not(.dark) .themed .bg-slate-950\/60, html:not(.dark) .themed.bg-slate-950\/60 { background-color:rgba(238,243,240,0.6) !important; }
+    html:not(.dark) .themed .bg-slate-950\/70, html:not(.dark) .themed.bg-slate-950\/70 { background-color:rgba(238,243,240,0.7) !important; }
+    html:not(.dark) .themed .bg-slate-950\/80, html:not(.dark) .themed.bg-slate-950\/80 { background-color:rgba(238,243,240,0.8) !important; }
+    html:not(.dark) .themed .bg-slate-950\/85, html:not(.dark) .themed.bg-slate-950\/85 { background-color:rgba(238,243,240,0.85) !important; }
+    html:not(.dark) .themed .bg-slate-950\/90, html:not(.dark) .themed.bg-slate-950\/90 { background-color:rgba(238,243,240,0.9) !important; }
+    html:not(.dark) .themed .border-slate-700, html:not(.dark) .themed.border-slate-700 { border-color:rgba(199,211,204,1) !important; }
+    html:not(.dark) .themed .border-slate-700\/80, html:not(.dark) .themed.border-slate-700\/80 { border-color:rgba(199,211,204,0.8) !important; }
+    html:not(.dark) .themed .border-slate-800, html:not(.dark) .themed.border-slate-800 { border-color:rgba(214,224,218,1) !important; }
+    html:not(.dark) .themed .border-slate-800\/80, html:not(.dark) .themed.border-slate-800\/80 { border-color:rgba(214,224,218,0.8) !important; }
+    html:not(.dark) .themed .border-slate-800\/90, html:not(.dark) .themed.border-slate-800\/90 { border-color:rgba(214,224,218,0.9) !important; }
+    html:not(.dark) .themed .divide-slate-800\/70 > * + *, html:not(.dark) .themed.divide-slate-800\/70 > * + * { border-color:rgba(214,224,218,0.7) !important; }
+    html:not(.dark) .themed .group:hover .group-hover\:text-emerald-300 { color:#047857 !important; }
+    html:not(.dark) .themed .hover\:bg-slate-700:hover, html:not(.dark) .themed.hover\:bg-slate-700:hover { background-color:rgba(213,223,218,1) !important; }
+    html:not(.dark) .themed .hover\:bg-slate-800:hover, html:not(.dark) .themed.hover\:bg-slate-800:hover { background-color:rgba(230,237,233,1) !important; }
+    html:not(.dark) .themed .hover\:bg-slate-800\/40:hover, html:not(.dark) .themed.hover\:bg-slate-800\/40:hover { background-color:rgba(230,237,233,0.4) !important; }
+    html:not(.dark) .themed .hover\:bg-slate-800\/60:hover, html:not(.dark) .themed.hover\:bg-slate-800\/60:hover { background-color:rgba(230,237,233,0.6) !important; }
+    html:not(.dark) .themed .hover\:bg-slate-900:hover, html:not(.dark) .themed.hover\:bg-slate-900:hover { background-color:rgba(255,255,255,1) !important; }
+    html:not(.dark) .themed .hover\:border-slate-500:hover, html:not(.dark) .themed.hover\:border-slate-500:hover { border-color:rgba(154,171,162,1) !important; }
+    html:not(.dark) .themed .hover\:border-slate-700:hover, html:not(.dark) .themed.hover\:border-slate-700:hover { border-color:rgba(199,211,204,1) !important; }
+    html:not(.dark) .themed .hover\:text-emerald-300:hover, html:not(.dark) .themed.hover\:text-emerald-300:hover { color:#047857 !important; }
+    html:not(.dark) .themed .hover\:text-rose-300:hover, html:not(.dark) .themed.hover\:text-rose-300:hover { color:#be123c !important; }
+    html:not(.dark) .themed .hover\:text-slate-100:hover, html:not(.dark) .themed.hover\:text-slate-100:hover { color:#13201a !important; }
+    html:not(.dark) .themed .hover\:text-slate-200:hover, html:not(.dark) .themed.hover\:text-slate-200:hover { color:#1c2a23 !important; }
+    html:not(.dark) .themed .hover\:text-slate-600:hover, html:not(.dark) .themed.hover\:text-slate-600:hover { color:#4b5a52 !important; }
+    html:not(.dark) .themed .hover\:text-white:hover, html:not(.dark) .themed.hover\:text-white:hover { color:#0f1a15 !important; }
+    html:not(.dark) .themed .placeholder-slate-500::placeholder, html:not(.dark) .themed.placeholder-slate-500::placeholder { color:#8a9891 !important; }
+    html:not(.dark) .themed .text-amber-100, html:not(.dark) .themed.text-amber-100 { color:#b45309 !important; }
+    html:not(.dark) .themed .text-amber-200, html:not(.dark) .themed.text-amber-200 { color:#b45309 !important; }
+    html:not(.dark) .themed .text-amber-300, html:not(.dark) .themed.text-amber-300 { color:#b45309 !important; }
+    html:not(.dark) .themed .text-amber-300\/80, html:not(.dark) .themed.text-amber-300\/80 { color:#b45309 !important; }
+    html:not(.dark) .themed .text-amber-400, html:not(.dark) .themed.text-amber-400 { color:#d97706 !important; }
+    html:not(.dark) .themed .text-emerald-200, html:not(.dark) .themed.text-emerald-200 { color:#047857 !important; }
+    html:not(.dark) .themed .text-emerald-300, html:not(.dark) .themed.text-emerald-300 { color:#047857 !important; }
+    html:not(.dark) .themed .text-emerald-400, html:not(.dark) .themed.text-emerald-400 { color:#059669 !important; }
+    html:not(.dark) .themed .text-emerald-400\/80, html:not(.dark) .themed.text-emerald-400\/80 { color:#059669 !important; }
+    html:not(.dark) .themed .text-purple-300, html:not(.dark) .themed.text-purple-300 { color:#7e22ce !important; }
+    html:not(.dark) .themed .text-purple-400, html:not(.dark) .themed.text-purple-400 { color:#9333ea !important; }
+    html:not(.dark) .themed .text-rose-200, html:not(.dark) .themed.text-rose-200 { color:#be123c !important; }
+    html:not(.dark) .themed .text-rose-300, html:not(.dark) .themed.text-rose-300 { color:#be123c !important; }
+    html:not(.dark) .themed .text-rose-300\/80, html:not(.dark) .themed.text-rose-300\/80 { color:#be123c !important; }
+    html:not(.dark) .themed .text-sky-100, html:not(.dark) .themed.text-sky-100 { color:#0369a1 !important; }
+    html:not(.dark) .themed .text-sky-200, html:not(.dark) .themed.text-sky-200 { color:#0369a1 !important; }
+    html:not(.dark) .themed .text-sky-300, html:not(.dark) .themed.text-sky-300 { color:#0369a1 !important; }
+    html:not(.dark) .themed .text-sky-400, html:not(.dark) .themed.text-sky-400 { color:#0284c7 !important; }
+    html:not(.dark) .themed .text-slate-100, html:not(.dark) .themed.text-slate-100 { color:#13201a !important; }
+    html:not(.dark) .themed .text-slate-200, html:not(.dark) .themed.text-slate-200 { color:#1c2a23 !important; }
+    html:not(.dark) .themed .text-slate-300, html:not(.dark) .themed.text-slate-300 { color:#33443b !important; }
+    html:not(.dark) .themed .text-slate-400, html:not(.dark) .themed.text-slate-400 { color:#55665d !important; }
+    html:not(.dark) .themed .text-slate-500, html:not(.dark) .themed.text-slate-500 { color:#6b7a72 !important; }
+    html:not(.dark) .themed .text-slate-600, html:not(.dark) .themed.text-slate-600 { color:#4b5a52 !important; }
+    html:not(.dark) .themed .text-teal-400, html:not(.dark) .themed.text-teal-400 { color:#0d9488 !important; }
+    html:not(.dark) .themed .text-white, html:not(.dark) .themed.text-white { color:#0f1a15 !important; }
+    /* Textos largos no desbordan en pantallas chicas */
+    .themed p, .themed h1, .themed h2, .themed h3, .themed h4, .themed span { overflow-wrap: anywhere; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- TOAST / NOTIFICACIONES FLOTANTES -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="themed fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- ===================================================================== -->
   <!-- PANTALLA DE ACCESO CON PIN (ESTILO CAPTURA DE REFERENCIA)             -->
@@ -194,7 +280,6 @@
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label class="text-xs font-medium text-slate-600 dark:text-slate-300">Operador / Perfil</label>
-              <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">PIN Demo: 4200</span>
             </div>
             <select id="login-operator-select" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500">
               <option value="Master Grower">Master Grower (Acceso Total)</option>
@@ -206,9 +291,6 @@
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label for="pin-input" class="text-xs font-medium text-slate-600 dark:text-slate-300">Clave PIN de seguridad (4 dígitos)</label>
-              <button type="button" onclick="fillDemoPin()" class="text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:underline cursor-pointer">
-                Autocompletar PIN
-              </button>
             </div>
             <div class="relative">
               <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required
@@ -254,7 +336,7 @@
         <form id="form-pin-config" onsubmit="handleUpdatePin(event)" class="hidden space-y-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">PIN Actual</label>
-            <input type="password" id="old-pin-input" inputmode="numeric" maxlength="6" required placeholder="4200" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm font-mono text-center" />
+            <input type="password" id="old-pin-input" inputmode="numeric" maxlength="6" required placeholder="••••" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm font-mono text-center" />
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nuevo PIN (4 a 6 dígitos)</label>
@@ -311,10 +393,10 @@
               </div>
               <div>
                 <span class="text-xs text-slate-300 block">Unidades en producción</span>
-                <span id="login-preview-plantas" class="text-xl font-bold font-mono text-white">217 plantas / lotes</span>
+                <span id="login-preview-plantas" class="text-xl font-bold font-mono text-white">0 plantas</span>
               </div>
             </div>
-            <span class="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-lg">▲ VPD 1.48 kPa</span>
+            <span class="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-lg">En vivo</span>
           </div>
 
           <!-- Card 2 -->
@@ -325,10 +407,10 @@
               </div>
               <div>
                 <span class="text-xs text-slate-300 block">Salas y Ciclos Activos</span>
-                <span id="login-preview-salas" class="text-xl font-bold font-mono text-white">4 salas operativas</span>
+                <span id="login-preview-salas" class="text-xl font-bold font-mono text-white">0 sitios</span>
               </div>
             </div>
-            <span class="text-xs font-mono font-semibold text-amber-300 bg-amber-500/15 px-2.5 py-1 rounded-lg">QR + Voz IA</span>
+            <span class="text-xs font-mono font-semibold text-amber-300 bg-amber-500/15 px-2.5 py-1 rounded-lg">Clima + Riego</span>
           </div>
 
           <!-- Card 3 -->
@@ -339,14 +421,14 @@
               </div>
               <div>
                 <span class="text-xs text-slate-300 block">Control de stock y fertilizantes</span>
-                <span id="login-preview-stock" class="text-xl font-bold font-mono text-white">1 insumo por reponer</span>
+                <span id="login-preview-stock" class="text-xl font-bold font-mono text-white">Stock al día</span>
               </div>
             </div>
             <span class="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-lg">Trazable</span>
           </div>
         </div>
 
-        <p class="text-xs text-slate-400 pt-1">Vista previa en tiempo real del sistema Hashishi Grow.</p>
+        <p class="text-xs text-slate-400 pt-1">Resumen de tu cultivo guardado en este dispositivo.</p>
       </div>
     </div>
   </div>
@@ -354,7 +436,7 @@
   <!-- ===================================================================== -->
   <!-- LAYOUT PRINCIPAL DEL SISTEMA (OCULTO HASTA INGRESAR CON PIN)          -->
   <!-- ===================================================================== -->
-  <div id="main-app-shell" class="hidden min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0" style="padding-bottom:calc(5rem + env(safe-area-inset-bottom))">
+  <div id="main-app-shell" class="themed hidden min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0" style="padding-bottom:calc(5rem + env(safe-area-inset-bottom))">
 
     <!-- SIDEBAR ESCRITORIO -->
     <aside class="hidden lg:flex lg:w-[17rem] lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen bg-slate-925 border-r border-slate-800/80 z-30">
@@ -466,8 +548,8 @@
     <div class="flex-1 flex flex-col min-w-0">
 
       <!-- TOPBAR MÓVIL Y ESCRITORIO -->
-      <header class="sticky top-0 z-20 h-16 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
+      <header class="sticky top-0 z-20 h-16 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
           <button onclick="abrirMenuMovil()" class="lg:hidden p-2 -ml-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer" aria-label="Abrir menú"><i data-lucide="menu" class="w-5 h-5"></i></button>
           <div class="hidden sm:flex lg:hidden w-8 h-8 rounded-lg bg-[#0d1c16] border border-amber-500/40 flex items-center justify-center">
             <svg width="20" height="20" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -476,41 +558,43 @@
               <circle cx="20" cy="14" r="2.5" fill="#F59E0B"/>
             </svg>
           </div>
-          <div>
-            <h1 id="page-title" class="text-base sm:text-lg font-bold text-white tracking-tight">Panel Operativo</h1>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-base sm:text-lg font-bold text-white tracking-tight truncate">Panel Operativo</h1>
             <p class="hidden sm:block text-xs text-slate-400">Hashishi Grow • Trazabilidad multiespecie, control ambiental e inventario integrado</p>
           </div>
         </div>
 
         <!-- Botones superiores rápidos -->
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <div class="flex items-center rounded-xl border border-slate-700 overflow-hidden">
-            <button id="btn-undo" onclick="undoLast()" disabled class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Deshacer (Ctrl+Z)">
-              <i data-lucide="undo-2" class="w-4 h-4"></i>
+            <button id="btn-undo" onclick="undoLast()" disabled class="p-2 flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer">
+              <i data-lucide="undo-2" class="w-4 h-4"></i><span class="hidden xl:inline">Deshacer</span>
             </button>
-            <button id="btn-redo" onclick="redoLast()" disabled class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border-l border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Rehacer (Ctrl+Y)">
-              <i data-lucide="redo-2" class="w-4 h-4"></i>
+            <button id="btn-redo" onclick="redoLast()" disabled class="p-2 flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border-l border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">
+              <i data-lucide="redo-2" class="w-4 h-4"></i><span class="hidden xl:inline">Rehacer</span>
             </button>
           </div>
+          <button id="btn-theme-toggle" onclick="cycleTheme()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Tema: claro / oscuro / sistema" aria-label="Cambiar tema">
+            <i id="theme-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
           <button onclick="openNewLoteModal()" class="flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Nuevo Cultivo / Lote</span>
-            <span class="sm:hidden">Lote</span>
+            <span class="hidden sm:inline">Agregar plantas</span>
           </button>
-          <button onclick="openScannerModal()" class="lg:hidden p-2 rounded-xl bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20" title="Escanear QR">
+          <button onclick="openScannerModal()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20" title="Escanear QR">
             <i data-lucide="qr-code" class="w-5 h-5"></i>
           </button>
-          <button onclick="openVoiceModal()" class="lg:hidden p-2 rounded-xl bg-slate-800 text-emerald-400 border border-emerald-500/30" title="Nota de voz">
+          <button onclick="openVoiceModal()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-slate-800 text-emerald-400 border border-emerald-500/30" title="Nota de voz">
             <i data-lucide="mic" class="w-5 h-5"></i>
           </button>
-          <button onclick="lockSessionWithPin()" class="lg:hidden p-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30" title="Bloquear con PIN">
+          <button onclick="lockSessionWithPin()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30" title="Bloquear con PIN">
             <i data-lucide="lock" class="w-4 h-4"></i>
           </button>
         </div>
       </header>
 
       <!-- VISTAS DINÁMICAS -->
-      <main class="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main class="flex-1 p-3 sm:p-8 max-w-7xl w-full mx-auto space-y-6 min-w-0">
 
         <!-- ==================== VISTA 1: DASHBOARD ==================== -->
         <section id="view-dashboard" class="space-y-6">
@@ -652,7 +736,7 @@
                 <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-sky-400"></i> Nueva Sala
               </button>
               <button onclick="openNewLoteModal()" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nuevo Lote
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar plantas
               </button>
             </div>
           </div>
@@ -952,13 +1036,13 @@
   </div>
 
   <!-- BOTÓN FLOTANTE RÁPIDO ASISTENTE IA -->
-  <button id="fab-ai-assistant" onclick="switchTab('asistente')" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-xl shadow-emerald-500/25 border border-emerald-300/40 transition transform hover:scale-105 cursor-pointer" title="Consultar al Asistente IA">
+  <button id="fab-ai-assistant" data-x="" onclick="switchTab('asistente')" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-xl shadow-emerald-500/25 border border-emerald-300/40 transition transform hover:scale-105 cursor-pointer" title="Consultar al Asistente IA">
     <i data-lucide="bot" class="w-5 h-5 stroke-[2.3]"></i>
     <span class="hidden sm:inline">Asistente IA</span>
   </button>
 
   <!-- BARRA INFERIOR MÓVIL -->
-  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-925/95 backdrop-blur-lg border-t border-slate-800 z-30 flex items-center justify-around h-16 px-2">
+  <nav id="mobile-nav" class="themed lg:hidden fixed bottom-0 inset-x-0 bg-slate-925/95 backdrop-blur-lg border-t border-slate-800 z-30 flex items-center justify-around h-16 px-2">
     <button onclick="switchTab('cuidados')" data-nav="cuidados" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-slate-400 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0">
       <i data-lucide="alarm-clock" class="w-6 h-6"></i>
       <span class="truncate max-w-full">Tareas</span>
@@ -991,7 +1075,7 @@
   <input type="file" id="input-foto-galeria" accept="image/*" class="hidden" onchange="onFotoElegida(this)" />
 
   <!-- MODAL: ANÁLISIS POR FOTO (identificar / diagnosticar) -->
-  <div id="modal-analisis" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+  <div id="modal-analisis" class="themed hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[94vh] flex flex-col shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <h3 id="analisis-titulo" class="text-base font-bold text-white">Analizar planta</h3>
@@ -1002,7 +1086,7 @@
   </div>
 
   <!-- MODAL: DETALLE DE PLANTA / SÍNTOMAS -->
-  <div id="modal-planta-detalle" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+  <div id="modal-planta-detalle" class="themed hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[94vh] flex flex-col shadow-2xl">
       <div class="p-3 border-b border-slate-800 flex justify-end">
         <button onclick="closeModal('modal-planta-detalle')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1012,7 +1096,7 @@
   </div>
 
   <!-- MODAL: RECORDATORIO -->
-  <div id="modal-recordatorio" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-recordatorio" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl max-h-[94vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 id="rec-modal-title" class="text-base font-bold text-white">Nuevo recordatorio</h3>
@@ -1050,7 +1134,7 @@
   </div>
 
   <!-- MENÚ MÓVIL (resto de las secciones) -->
-  <div id="modal-menu-movil" class="hidden lg:hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm" onclick="if(event.target===this) cerrarMenuMovil()">
+  <div id="modal-menu-movil" class="themed hidden lg:hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm" onclick="if(event.target===this) cerrarMenuMovil()">
     <div class="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-slate-925 border-r border-slate-800 p-4 flex flex-col gap-1 overflow-y-auto" style="padding-top:max(1rem, env(safe-area-inset-top)); padding-bottom:max(1rem, env(safe-area-inset-bottom))">
       <div class="flex items-center justify-between mb-3">
         <span class="text-sm font-bold text-white">Hashishi Grow</span>
@@ -1067,11 +1151,16 @@
       <button onclick="cerrarMenuMovil(); exportDataJSON()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="download" class="w-4 h-4"></i> Descargar respaldo</button>
       <button onclick="cerrarMenuMovil(); document.getElementById('import-backup-input').click()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="upload" class="w-4 h-4"></i> Importar respaldo</button>
       <button onclick="cerrarMenuMovil(); lockSessionWithPin()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-amber-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="lock" class="w-4 h-4"></i> Bloquear con PIN</button>
+      <div class="flex items-center gap-1 p-1 mt-1 rounded-xl bg-slate-800/60 border border-slate-800 text-xs">
+        <button onclick="setAppTheme('light')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="sun" class="w-3.5 h-3.5"></i> Claro</button>
+        <button onclick="setAppTheme('dark')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="moon" class="w-3.5 h-3.5"></i> Oscuro</button>
+        <button onclick="setAppTheme('system')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="monitor" class="w-3.5 h-3.5"></i> Sistema</button>
+      </div>
     </div>
   </div>
 
   <!-- MODAL 1: FICHA DE TRAZABILIDAD & ACCIÓN RÁPIDA DE LOTE -->
-  <div id="modal-lote-detail" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+  <div id="modal-lote-detail" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto">
       <!-- Header -->
       <div class="p-4 sm:p-6 border-b border-slate-800 flex items-start justify-between gap-4 bg-slate-925">
@@ -1208,7 +1297,7 @@
   </div>
 
   <!-- MODAL 2: ETIQUETA QR IMPRIMIBLE -->
-  <div id="modal-qr-label" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-qr-label" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
@@ -1227,12 +1316,12 @@
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex items-center justify-between">
             <span class="text-[10px] font-mono font-bold uppercase tracking-wider bg-slate-900 text-amber-400 px-2 py-0.5 rounded">HASHISHI GROW</span>
-            <span id="qr-label-fecha" class="text-[10px] font-mono text-slate-600">2026-12-06</span>
+            <span id="qr-label-fecha" class="text-[10px] font-mono text-slate-600"></span>
           </div>
-          <div id="qr-label-code" class="font-mono text-base font-extrabold tracking-tight text-slate-950">LOT-2026-001</div>
-          <div id="qr-label-nombre" class="text-xs font-bold text-slate-800 truncate">Gorilla Glue #4</div>
-          <div id="qr-label-meta" class="text-[11px] text-slate-600 leading-tight">Sala Flora 1 • 12 u. • Living Soil</div>
-          <div id="qr-label-origen" class="text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-200 truncate">Origen: Esqueje Madre M-01</div>
+          <div id="qr-label-code" class="font-mono text-base font-extrabold tracking-tight text-slate-950"></div>
+          <div id="qr-label-nombre" class="text-xs font-bold text-slate-800 truncate"></div>
+          <div id="qr-label-meta" class="text-[11px] text-slate-600 leading-tight"></div>
+          <div id="qr-label-origen" class="text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-200 truncate"></div>
         </div>
       </div>
 
@@ -1247,8 +1336,8 @@
     </div>
   </div>
 
-  <!-- MODAL 3: ESCÁNER DE CAMPO (CÁMARA + SIMULADOR QR/SKU) -->
-  <div id="modal-scanner" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+  <!-- MODAL 3: ESCÁNER DE CAMPO -->
+  <div id="modal-scanner" class="themed hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
         <div>
@@ -1270,7 +1359,7 @@
             <i data-lucide="camera" class="w-6 h-6"></i>
           </div>
           <p id="scanner-status-text" class="text-xs text-slate-300 font-medium">Iniciando sensor óptico...</p>
-          <p class="text-[11px] text-slate-500">Si no tenés cámara conectada en escritorio, usá el simulador rápido inferior.</p>
+          <p class="text-[11px] text-slate-500">Si la cámara no está disponible, elegí el lote o insumo abajo.</p>
         </div>
 
         <!-- Mira de escaneo -->
@@ -1279,22 +1368,22 @@
         </div>
       </div>
 
-      <!-- Simulador de Lectura Instantánea (Pruebas rápidas en escritorio o sin cámara) -->
+      <!-- Selección manual de lote o insumo -->
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-3">
-        <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 block">Simular Lectura Instantánea de Etiqueta</span>
+        <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 block">Elegir manualmente</span>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Etiqueta QR de Lote</label>
             <div class="flex gap-1.5">
               <select id="sim-scan-lote" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white truncate"></select>
-              <button onclick="triggerSimulatedLoteScan()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer">Leer</button>
+              <button onclick="triggerSimulatedLoteScan()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer">Abrir</button>
             </div>
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Código Barras Insumo</label>
             <div class="flex gap-1.5">
               <select id="sim-scan-insumo" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white truncate"></select>
-              <button onclick="triggerSimulatedInsumoScan()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer">Leer</button>
+              <button onclick="triggerSimulatedInsumoScan()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer">Abrir</button>
             </div>
           </div>
         </div>
@@ -1303,7 +1392,7 @@
   </div>
 
   <!-- MODAL 4: NOTAS DE VOZ INTELIGENTES CON PARSER IA -->
-  <div id="modal-voice" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-voice" class="themed hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
         <div>
@@ -1323,15 +1412,12 @@
           <i data-lucide="mic" class="w-7 h-7 stroke-[2.5]"></i>
         </button>
         <span id="voice-status-label" class="text-xs font-medium text-slate-300">Tocá el micrófono para dictar en vivo</span>
-        <button onclick="simulateVoiceExample()" class="text-[11px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer">
-          Probar con dictado de ejemplo automático
-        </button>
       </div>
 
       <!-- Texto Transcrito Editable -->
       <div>
         <label class="block text-[11px] font-medium text-slate-400 mb-1">Transcripción detectada (podés editarla antes de procesar)</label>
-        <textarea id="voice-transcript" rows="2" oninput="parseVoiceText()" placeholder="Ej: Regué el lote Gorilla Glue con 15 litros, pH 6.1, EC 1.5 y apliqué 30 ml de Bio-Bloom..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs sm:text-sm text-white focus:border-emerald-500 focus:outline-none"></textarea>
+        <textarea id="voice-transcript" rows="2" oninput="parseVoiceText()" placeholder="Ej: Regué la planta 1 con 2 litros, pH 6.2 y apliqué 5 ml de fertilizante" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs sm:text-sm text-white focus:border-emerald-500 focus:outline-none"></textarea>
       </div>
 
       <!-- Vista Previa de Extracción Estructurada -->
@@ -1376,10 +1462,10 @@
   </div>
 
   <!-- MODAL 5: NUEVO LOTE / CULTIVO MULTIESPECIE -->
-  <div id="modal-new-lote" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-new-lote" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 id="lote-modal-title" class="text-base font-bold text-white">Alta de Nuevo Lote / Cultivo</h3>
+        <h3 id="lote-modal-title" class="text-base font-bold text-white">Agregar plantas</h3>
         <button onclick="closeModal('modal-new-lote')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
@@ -1387,6 +1473,14 @@
 
       <form id="form-lote" onsubmit="createNewLote(event)" class="space-y-3.5 max-h-[75vh] overflow-y-auto pr-1">
         <input type="hidden" id="edit-lote-id" />
+        <div id="lote-modo-wrap" class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
+          <button type="button" id="lote-modo-uno" onclick="setLoteModo('uno')" class="py-2 rounded-lg text-xs font-semibold cursor-pointer">Una planta / lote</button>
+          <button type="button" id="lote-modo-varias" onclick="setLoteModo('varias')" class="py-2 rounded-lg text-xs font-semibold cursor-pointer">Varias plantas distintas</button>
+        </div>
+        <div id="field-varias-plantas" class="hidden">
+          <label class="block text-[11px] text-slate-400 mb-1">Plantas (una por renglón; cada una queda con su propia ficha)</label>
+          <textarea id="new-lote-varias" rows="4" placeholder="Planta 1&#10;Planta 2&#10;Planta 3" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"></textarea>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Sala / Espacio Destino</label>
@@ -1406,8 +1500,8 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Genética / Variedad</label>
-            <input type="text" id="new-lote-nombre" required placeholder="Ej: Super Lemon Haze" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+            <label class="block text-[11px] text-slate-400 mb-1">Nombre / Genética</label>
+            <input type="text" id="new-lote-nombre" required placeholder="Ej: nombre o genética" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Sistema de Cultivo</label>
@@ -1423,8 +1517,8 @@
 
         <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Cantidad (u.)</label>
-            <input type="number" id="new-lote-cantidad" required min="1" value="12" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+            <label id="label-lote-cantidad" class="block text-[11px] text-slate-400 mb-1">Cantidad (u.)</label>
+            <input type="number" id="new-lote-cantidad" required min="1" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Etapa Inicial</label>
@@ -1469,7 +1563,7 @@
   </div>
 
   <!-- MODAL 6: NUEVA SALA -->
-  <div id="modal-new-sala" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-new-sala" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 id="sala-modal-title" class="text-base font-bold text-white">Crear Nueva Sala / Espacio</h3>
@@ -1535,7 +1629,7 @@
   </div>
 
   <!-- MODAL 7: ALTA PRODUCTO STOCK -->
-  <div id="modal-new-product" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-new-product" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 id="product-modal-title" class="text-base font-bold text-white">Alta de Insumo / Producto</h3>
@@ -1604,7 +1698,7 @@
   </div>
 
   <!-- MODAL 8: EDITAR REGISTRO DE BITÁCORA -->
-  <div id="modal-edit-log" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modal-edit-log" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-white">Editar registro</h3>
@@ -1784,7 +1878,34 @@
       return localStorage.getItem(PIN_STORAGE_KEY) || DEFAULT_PIN;
     }
 
-    function setAppTheme(mode) {
+    const THEME_KEY = 'hashishi_grow_theme';
+    function applySavedTheme() {
+      let mode = 'system';
+      try { mode = localStorage.getItem(THEME_KEY) || 'system'; } catch (e) {}
+      setAppTheme(mode, false);
+    }
+    function cycleTheme() {
+      let mode = 'system';
+      try { mode = localStorage.getItem(THEME_KEY) || 'system'; } catch (e) {}
+      const next = { light: 'dark', dark: 'system', system: 'light' }[mode] || 'light';
+      setAppTheme(next);
+      showToast(next === 'light' ? 'Tema claro' : next === 'dark' ? 'Tema oscuro' : 'Tema del sistema', 'info');
+    }
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+      let mode = 'system';
+      try { mode = localStorage.getItem(THEME_KEY) || 'system'; } catch (e) {}
+      if (mode === 'system') setAppTheme('system', false);
+    });
+
+    function setAppTheme(mode, persist = true) {
+      if (persist) { try { localStorage.setItem(THEME_KEY, mode); } catch (e) {} }
+      const icon = document.getElementById('theme-toggle-icon');
+      if (icon) {
+        icon.setAttribute('data-lucide', mode === 'light' ? 'sun' : mode === 'dark' ? 'moon' : 'monitor');
+        const btn = document.getElementById('btn-theme-toggle');
+        if (btn) btn.title = `Tema: ${mode === 'light' ? 'claro' : mode === 'dark' ? 'oscuro' : 'sistema'} (tocá para cambiar)`;
+      }
+      setTimeout(() => { if (window.lucide) lucide.createIcons(); if (typeof updateEnvChart === 'function' && activeOperator) updateEnvChart(); }, 0);
       const htmlEl = document.documentElement;
       if (mode === 'light') {
         htmlEl.classList.remove('dark');
@@ -1837,9 +1958,6 @@
       document.getElementById('pin-input').value = '';
     }
 
-    function fillDemoPin() {
-      document.getElementById('pin-input').value = getStoredPin();
-    }
 
     function togglePinVisibility() {
       const input = document.getElementById('pin-input');
@@ -1859,7 +1977,6 @@
       if (enteredPin === validPin) {
         activeOperator = operator;
         sessionStorage.setItem(SESSION_STORAGE_KEY, operator);
-        document.documentElement.classList.add('dark');
         document.getElementById('auth-screen').classList.add('hidden');
         document.getElementById('main-app-shell').classList.remove('hidden');
         document.getElementById('sidebar-operator-badge').textContent = operator;
@@ -1867,7 +1984,7 @@
         refreshAllUI();
         showToast(`Bienvenido a Hashishi Grow (${operator})`, 'success');
       } else {
-        showToast('Clave PIN incorrecta. Probá con 4200 o tu PIN configurado.', 'warning');
+        showToast('Clave PIN incorrecta.', 'warning');
         document.getElementById('pin-input').value = '';
       }
     }
@@ -2375,6 +2492,7 @@
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-amber-400">${fmtNum(env.temp, '°C')}</span>
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-sky-400">${fmtNum(env.humedad, '% HR')}</span>
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-emerald-400">VPD ${fmtNum(env.vpd)}</span>
+                <button onclick="openNewLoteModal('${sala.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-sans font-semibold flex items-center gap-1 cursor-pointer" title="Agregar plantas en esta sala"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Planta</button>
                 <button onclick="openNewSalaModal(null, '${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar sala"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                 <button onclick="deleteSala('${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar sala"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
@@ -2383,7 +2501,7 @@
             <div class="p-4 sm:p-5">
               ${lotesSala.length === 0 ? `
                 <div class="text-center py-8 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                  Sin lotes en este espacio. <button onclick="openNewLoteModal('${sala.id}')" class="text-emerald-400 hover:underline cursor-pointer">Agregar lote</button>
+                  Todavía no hay plantas acá. <button onclick="openNewLoteModal('${sala.id}')" class="text-emerald-400 hover:underline cursor-pointer">Agregar plantas</button>
                 </div>
               ` : `
                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -2687,7 +2805,7 @@
     async function openScannerModal(mode = 'LOTE') {
       document.getElementById('modal-scanner').classList.remove('hidden');
 
-      // Poblar simuladores
+      // Listas para elegir manualmente
       document.getElementById('sim-scan-lote').innerHTML = appState.lotes.map(l =>
         `<option value="${l.id}">${esc(l.id)} - ${esc(l.nombre)}</option>`
       ).join('');
@@ -2711,7 +2829,7 @@
       } catch (err) {
         videoEl.classList.add('hidden');
         fallbackEl.classList.remove('hidden');
-        statusText.textContent = 'Cámara no detectada o sin permisos (Modo Simulación Activo)';
+        statusText.textContent = 'Cámara no disponible: elegí manualmente abajo';
       }
       lucide.createIcons();
     }
@@ -2775,8 +2893,7 @@
     function toggleSpeechRecognition() {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        showToast('Tu navegador no soporta Web Speech API en vivo. Usá el dictado de ejemplo.', 'warning');
-        simulateVoiceExample();
+        showToast('Tu navegador no permite dictar por voz. Escribí la nota en el cuadro de texto.', 'warning');
         return;
       }
 
@@ -2809,7 +2926,7 @@
       speechRecognition.onerror = () => {
         isRecording = false;
         updateMicUI();
-        showToast('No se captó audio del micrófono. Probá el ejemplo automático.', 'warning');
+        showToast('No se captó audio del micrófono. Probá de nuevo o escribí la nota.', 'warning');
       };
 
       speechRecognition.onend = () => {
@@ -2826,7 +2943,7 @@
       if (isRecording) {
         btn.classList.add('mic-recording', 'bg-rose-500', 'text-white');
         btn.classList.remove('bg-emerald-500', 'text-slate-950');
-        label.textContent = 'Escuchando... hablá ahora (ej: "Regué Gorilla Glue con 15 litros, pH 6.1...")';
+        label.textContent = 'Escuchando... hablá ahora (ej: "Regué la planta 1 con 2 litros, pH 6.2")';
       } else {
         btn.classList.remove('mic-recording', 'bg-rose-500', 'text-white');
         btn.classList.add('bg-emerald-500', 'text-slate-950');
@@ -2834,12 +2951,6 @@
       }
     }
 
-    function simulateVoiceExample() {
-      const sample = 'Regué el lote Gorilla Glue con 15 litros, pH 6.1, EC 1.5 y apliqué 30 ml de Bio-Bloom';
-      document.getElementById('voice-transcript').value = sample;
-      parseVoiceText();
-      showToast('Dictado simulado procesado por el motor NLP', 'info');
-    }
 
     // Motor NLP ligero para extraer entidades agronómicas del texto
     function parseVoiceText() {
@@ -3126,8 +3237,9 @@
       select.innerHTML = appState.salas.map(s => `<option value="${s.id}">${esc(s.nombre)}${s.tipoEspacio === 'exterior' ? ' (exterior)' : ''}</option>`).join('');
 
       document.getElementById('edit-lote-id').value = lote ? lote.id : '';
-      document.getElementById('lote-modal-title').textContent = lote ? `Editar lote ${lote.id}` : 'Alta de Nuevo Lote / Cultivo';
-      document.getElementById('lote-modal-submit').textContent = lote ? 'Guardar cambios' : 'Crear Lote y Generar QR';
+      document.getElementById('lote-modal-title').textContent = lote ? `Editar ${lote.id}` : 'Agregar plantas';
+      document.getElementById('lote-modo-wrap').classList.toggle('hidden', !!lote);
+      setLoteModo('uno');
 
       const setSelect = (id, value) => {
         const el = document.getElementById(id);
@@ -3155,8 +3267,27 @@
         document.getElementById('new-lote-fecha').value = new Date().toISOString().split('T')[0];
       }
       toggleLoteContenedorFields();
+      const salaSel = appState.salas.find(s => s.id === select.value);
+      if (!lote && salaSel) document.getElementById('lote-modal-title').textContent = `Agregar plantas en ${salaSel.nombre}`;
       document.getElementById('modal-new-lote').classList.remove('hidden');
       lucide.createIcons();
+    }
+
+    let loteModo = 'uno';
+    function setLoteModo(modo) {
+      loteModo = modo;
+      const varias = modo === 'varias';
+      const on = 'py-2 rounded-lg text-xs font-semibold cursor-pointer bg-emerald-500 text-slate-950';
+      const off = 'py-2 rounded-lg text-xs font-semibold cursor-pointer text-slate-400 hover:text-slate-200';
+      document.getElementById('lote-modo-uno').className = varias ? off : on;
+      document.getElementById('lote-modo-varias').className = varias ? on : off;
+      document.getElementById('field-varias-plantas').classList.toggle('hidden', !varias);
+      const nombre = document.getElementById('new-lote-nombre');
+      nombre.required = !varias;
+      nombre.closest('div').classList.toggle('hidden', varias);
+      document.getElementById('label-lote-cantidad').textContent = varias ? 'Unidades c/u' : 'Cantidad (u.)';
+      document.getElementById('lote-modal-submit').textContent = document.getElementById('edit-lote-id').value
+        ? 'Guardar cambios' : (varias ? 'Agregar plantas' : 'Crear y generar QR');
     }
 
     function toggleLoteContenedorFields() {
@@ -3202,6 +3333,25 @@
         saveState(`editar lote ${lote.nombre}`);
         if (currentDetailLoteId === lote.id && !document.getElementById('modal-lote-detail').classList.contains('hidden')) openLoteDetail(lote.id);
         showToast(`Lote ${lote.id} actualizado`, 'success', undoAction());
+        return;
+      }
+
+      if (loteModo === 'varias') {
+        const nombres = document.getElementById('new-lote-varias').value.split('\n').map(x => x.trim()).filter(Boolean);
+        if (!nombres.length) { showToast('Escribí al menos un nombre de planta (uno por renglón)', 'warning'); return; }
+        nombres.forEach(nombre => {
+          const id = nextLoteId();
+          appState.lotes.unshift(Object.assign({ id, ultimoPh: null, ultimoEc: null, pesoHumedo: 0, pesoSeco: 0 }, datos, { nombre }));
+          appState.trazabilidad.unshift({
+            id: newLogId(), fecha: getFormattedNow(), loteId: id, loteNombre: nombre, tipo: 'Creación de Lote',
+            detalle: `Alta de planta (${datos.cantidad} u.) • ${datos.tipo} • Sistema: ${datos.sistema}${datos.origen ? ' • Origen: ' + datos.origen : ''}`,
+            insumoId: null, insumoNombre: null, cantidadInsumo: 0, unidadInsumo: '', origenRegistro: 'Sistema'
+          });
+        });
+        const sala = appState.salas.find(s => s.id === datos.salaId);
+        closeModal('modal-new-lote');
+        saveState(`agregar ${nombres.length} plantas`);
+        showToast(`${nombres.length} plantas agregadas${sala ? ' en ' + sala.nombre : ''}`, 'success', undoAction());
         return;
       }
 
@@ -3956,11 +4106,11 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
                   <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">VPD</span><span class="text-base font-bold font-mono text-emerald-400">${fmtNum(actual.vpd, ' kPa')}</span></div>
                   <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Viento</span><span class="text-base font-bold font-mono text-slate-200">${fmtNum(actual.viento, ' km/h')}</span></div>
                 </div>
-                <div class="grid grid-cols-5 gap-2">
+                <div class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
                   ${dias.map((d, i) => {
                     const dt = new Date(d.fecha + 'T12:00:00');
                     return `
-                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2 text-center space-y-0.5">
+                    <div class="shrink-0 min-w-[5.75rem] flex-1 bg-slate-950/80 border border-slate-800 rounded-xl p-2 text-center space-y-0.5">
                       <span class="text-[10px] font-semibold text-slate-300 block">${i === 0 ? 'Hoy' : nombresDia[dt.getDay()]}</span>
                       <span class="text-[10px] text-slate-500 block truncate" title="${esc(d.estado)}">${esc(d.estado)}</span>
                       <span class="text-xs font-mono text-white block">${fmtNum(d.tmax, '°')}/<span class="text-slate-400">${fmtNum(d.tmin, '°')}</span></span>
@@ -3973,7 +4123,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
               <div class="space-y-2">
                 <h4 class="text-xs font-mono uppercase tracking-wider text-slate-400">Riego por lote</h4>
                 ${lotes.length === 0
-                  ? `<p class="text-xs text-slate-500">Sin lotes en este espacio. <button onclick="openNewLoteModal('${sala.id}')" class="text-emerald-400 hover:underline cursor-pointer">Agregar lote</button></p>`
+                  ? `<p class="text-xs text-slate-500">Todavía no hay plantas acá. <button onclick="openNewLoteModal('${sala.id}')" class="text-emerald-400 hover:underline cursor-pointer">Agregar plantas</button></p>`
                   : resultados.map(r => `
                     <div class="space-y-1">
                       <div class="flex items-center gap-2 text-xs">
@@ -4076,14 +4226,13 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
     window.onload = function () {
       updateLoginPreviewCards();
       updateGeminiKeyLabel();
+      applySavedTheme();
       if (activeOperator) {
-        document.documentElement.classList.add('dark');
         document.getElementById('auth-screen').classList.add('hidden');
         document.getElementById('main-app-shell').classList.remove('hidden');
         document.getElementById('sidebar-operator-badge').textContent = activeOperator;
         refreshAllUI();
       } else {
-        setAppTheme('light');
         lucide.createIcons();
       }
       { const h = location.hash.replace('#', ''); if (activeOperator && ['riego', 'cuidados', 'diagnostico', 'identificar', 'guia'].includes(h)) switchTab(h); }
