@@ -1,0 +1,26 @@
+{
+  "name": "Hashishi Grow - Trazabilidad & Cultivo Profesional",
+  "short_name": "Hashishi Grow",
+  "description": "Salas, lotes multiespecie, stock de insumos, etiquetas QR y bitácora por voz.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1f17",
+  "theme_color": "#0b1f17",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
