@@ -1,6 +1,6 @@
 // Service worker de Hashishi Grow: instalación, modo offline y alertas de riego.
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'hashishi-grow-v6';
+const CACHE_VERSION = 'hashishi-grow-v7';
 const DATA_CACHE = 'hashishi-data'; // copia de los datos para revisar el riego en segundo plano
 const APP_SHELL = [
   './',

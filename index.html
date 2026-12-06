@@ -212,26 +212,18 @@
     <!-- COLUMNA IZQUIERDA: TARJETA DE ACCESO CON PIN -->
     <div class="lg:col-span-5 xl:col-span-5 flex flex-col justify-between p-4 sm:p-6 lg:p-8 min-h-screen">
 
-      <!-- Barra superior: Instalar app + Selector Claro / Oscuro / Sistema -->
+      <!-- Barra superior: Instalar app + Claro/Oscuro + bandera -->
       <div class="flex flex-wrap items-center justify-between gap-2 max-w-md w-full mx-auto">
         <button onclick="installPwa()" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/50 transition cursor-pointer">
           <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
           <span>Instalar app</span>
         </button>
 
-        <div class="inline-flex items-center p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
-          <button type="button" onclick="setAppTheme('light')" data-theme-btn="light" class="theme-pill flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer bg-amber-500 text-white shadow-sm">
-            <i data-lucide="sun" class="w-3.5 h-3.5"></i>
-            <span>Claro</span>
+        <div class="inline-flex items-center gap-2 p-1 pr-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
+          <button type="button" onclick="cycleTheme()" class="theme-toggle-login flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer bg-amber-500 text-white shadow-sm" title="Cambiar entre claro y oscuro">
+            <i data-lucide="sun" class="w-3.5 h-3.5"></i><span>Claro</span>
           </button>
-          <button type="button" onclick="setAppTheme('dark')" data-theme-btn="dark" class="theme-pill flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-600 dark:text-slate-300">
-            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
-            <span>Oscuro</span>
-          </button>
-          <button type="button" onclick="setAppTheme('system')" data-theme-btn="system" class="theme-pill flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-600 dark:text-slate-300">
-            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
-            <span>Sistema</span>
-          </button>
+          <svg viewBox="0 0 18 12" class="w-6 h-4 shrink-0 rounded-[3px] shadow-sm ring-1 ring-black/10" role="img" aria-label="Argentina"><title>Argentina</title><rect width="18" height="12" fill="#74ACDF"/><rect y="4" width="18" height="4" fill="#FFFFFF"/><circle cx="9" cy="6" r="1.35" fill="#F6B40E" stroke="#85340A" stroke-width="0.25"/></svg>
         </div>
       </div>
 
@@ -558,9 +550,10 @@
               <i data-lucide="redo-2" class="w-4 h-4"></i><span class="hidden xl:inline">Rehacer</span>
             </button>
           </div>
-          <button id="btn-theme-toggle" onclick="cycleTheme()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Tema: claro / oscuro / sistema" aria-label="Cambiar tema">
+          <button id="btn-theme-toggle" onclick="cycleTheme()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Cambiar a claro / oscuro" aria-label="Cambiar entre claro y oscuro">
             <i id="theme-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
+          <svg viewBox="0 0 18 12" class="hidden min-[360px]:block w-6 h-4 shrink-0 rounded-[3px] shadow-sm ring-1 ring-black/10" role="img" aria-label="Argentina"><title>Argentina</title><rect width="18" height="12" fill="#74ACDF"/><rect y="4" width="18" height="4" fill="#FFFFFF"/><circle cx="9" cy="6" r="1.35" fill="#F6B40E" stroke="#85340A" stroke-width="0.25"/></svg>
           <button onclick="openNewLoteModal()" class="flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span class="hidden sm:inline">Agregar plantas</span>
@@ -571,8 +564,8 @@
           <button onclick="openVoiceModal()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-slate-800 text-emerald-400 border border-emerald-500/30" title="Nota de voz">
             <i data-lucide="mic" class="w-5 h-5"></i>
           </button>
-          <button onclick="lockSessionWithPin()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30" title="Bloquear con PIN">
-            <i data-lucide="lock" class="w-4 h-4"></i>
+          <button onclick="lockSessionWithPin()" class="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 flex items-center gap-1 text-xs font-semibold cursor-pointer" title="Salir (cerrar sesión)" aria-label="Salir">
+            <i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Salir</span>
           </button>
         </div>
       </header>
@@ -1134,11 +1127,10 @@
       <button onclick="cerrarMenuMovil(); openVoiceModal()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="mic" class="w-4 h-4"></i> Nota de voz</button>
       <button onclick="cerrarMenuMovil(); exportDataJSON()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="download" class="w-4 h-4"></i> Descargar respaldo</button>
       <button onclick="cerrarMenuMovil(); document.getElementById('import-backup-input').click()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="upload" class="w-4 h-4"></i> Importar respaldo</button>
-      <button onclick="cerrarMenuMovil(); lockSessionWithPin()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-amber-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="lock" class="w-4 h-4"></i> Bloquear con PIN</button>
-      <div class="flex items-center gap-1 p-1 mt-1 rounded-xl bg-slate-800/60 border border-slate-800 text-xs">
-        <button onclick="setAppTheme('light')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="sun" class="w-3.5 h-3.5"></i> Claro</button>
-        <button onclick="setAppTheme('dark')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="moon" class="w-3.5 h-3.5"></i> Oscuro</button>
-        <button onclick="setAppTheme('system')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="monitor" class="w-3.5 h-3.5"></i> Sistema</button>
+      <button onclick="cerrarMenuMovil(); lockSessionWithPin()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-amber-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="log-out" class="w-4 h-4"></i> Salir</button>
+      <div class="flex items-center gap-2 p-1 pr-3 mt-1 rounded-xl bg-slate-800/60 border border-slate-800 text-xs">
+        <button onclick="cycleTheme()" class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="sun-moon" class="w-3.5 h-3.5"></i> Claro / Oscuro</button>
+        <svg viewBox="0 0 18 12" class="w-6 h-4 shrink-0 rounded-[3px] shadow-sm ring-1 ring-black/10" role="img" aria-label="Argentina"><title>Argentina</title><rect width="18" height="12" fill="#74ACDF"/><rect y="4" width="18" height="4" fill="#FFFFFF"/><circle cx="9" cy="6" r="1.35" fill="#F6B40E" stroke="#85340A" stroke-width="0.25"/></svg>
       </div>
     </div>
   </div>
@@ -1869,11 +1861,8 @@
       setAppTheme(mode, false);
     }
     function cycleTheme() {
-      let mode = 'system';
-      try { mode = localStorage.getItem(THEME_KEY) || 'system'; } catch (e) {}
-      const next = { light: 'dark', dark: 'system', system: 'light' }[mode] || 'light';
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
       setAppTheme(next);
-      showToast(next === 'light' ? 'Tema claro' : next === 'dark' ? 'Tema oscuro' : 'Tema del sistema', 'info');
     }
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
       let mode = 'system';
@@ -1883,12 +1872,15 @@
 
     function setAppTheme(mode, persist = true) {
       if (persist) { try { localStorage.setItem(THEME_KEY, mode); } catch (e) {} }
+      const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       const icon = document.getElementById('theme-toggle-icon');
-      if (icon) {
-        icon.setAttribute('data-lucide', mode === 'light' ? 'sun' : mode === 'dark' ? 'moon' : 'monitor');
-        const btn = document.getElementById('btn-theme-toggle');
-        if (btn) btn.title = `Tema: ${mode === 'light' ? 'claro' : mode === 'dark' ? 'oscuro' : 'sistema'} (tocá para cambiar)`;
-      }
+      if (icon) icon.setAttribute('data-lucide', isDark ? 'moon' : 'sun');
+      const btnT = document.getElementById('btn-theme-toggle');
+      if (btnT) btnT.title = isDark ? 'Tema oscuro (tocá para claro)' : 'Tema claro (tocá para oscuro)';
+      document.querySelectorAll('.theme-toggle-login').forEach(b => {
+        b.innerHTML = isDark ? '<i data-lucide="moon" class="w-3.5 h-3.5"></i><span>Oscuro</span>' : '<i data-lucide="sun" class="w-3.5 h-3.5"></i><span>Claro</span>';
+        b.className = 'theme-toggle-login flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer shadow-sm ' + (isDark ? 'bg-slate-700 text-white' : 'bg-amber-500 text-white');
+      });
       setTimeout(() => { if (window.lucide) lucide.createIcons(); if (typeof updateEnvChart === 'function' && activeOperator) updateEnvChart(); }, 0);
       const htmlEl = document.documentElement;
       if (mode === 'light') {
@@ -2000,7 +1992,7 @@
       document.getElementById('main-app-shell').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
       updateLoginPreviewCards();
-      showToast('Sesión bloqueada con PIN', 'info');
+      showToast('Sesión cerrada', 'info');
     }
 
     function updateLoginPreviewCards() {
