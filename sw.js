@@ -1,6 +1,6 @@
 // Service worker de Hashishi Grow: instalación, modo offline y alertas de riego.
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'hashishi-grow-v5';
+const CACHE_VERSION = 'hashishi-grow-v6';
 const DATA_CACHE = 'hashishi-data'; // copia de los datos para revisar el riego en segundo plano
 const APP_SHELL = [
   './',
@@ -10,8 +10,12 @@ const APP_SHELL = [
   './cuidados-ui.js',
   './plantas-db.js',
   './manifest.webmanifest',
-  './icons/icon.svg',
-  './icons/icon-maskable.svg'
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/logo-mark.png',
+  './icons/favicon-32.png',
+  './icons/favicon-64.png',
+  './icons/apple-touch-icon.png'
 ];
 
 importScripts('./riego.js', './cuidados.js');
@@ -99,7 +103,7 @@ async function revisarRiegoEnSegundoPlano() {
     await cache.put('./__hashishi-cuidados-log.json', new Response(JSON.stringify(regCu), { headers: { 'Content-Type': 'application/json' } }));
     for (const r of nuevos) {
       const { titulo, cuerpo } = CU.textoRecordatorio(r, state);
-      await self.registration.showNotification(titulo, { body: cuerpo, tag: 'cuidado-' + r.id, icon: 'icons/icon.svg', badge: 'icons/icon.svg', renotify: true, data: { url: './#cuidados' } });
+      await self.registration.showNotification(titulo, { body: cuerpo, tag: 'cuidado-' + r.id, icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png', renotify: true, data: { url: './#cuidados' } });
     }
   } catch (e) { /* seguimos con el riego */ }
 
@@ -122,8 +126,8 @@ async function revisarRiegoEnSegundoPlano() {
     await self.registration.showNotification(titulo, {
       body: cuerpo,
       tag: 'riego-' + r.loteId,
-      icon: 'icons/icon.svg',
-      badge: 'icons/icon.svg',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/favicon-64.png',
       renotify: true,
       data: { url: './#riego' }
     });
