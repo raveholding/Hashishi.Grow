@@ -50,7 +50,7 @@
       longitude: String(lon),
       current: 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
       hourly: 'temperature_2m,relative_humidity_2m,vapour_pressure_deficit,precipitation,precipitation_probability,et0_fao_evapotranspiration',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration,sunrise,sunset,daylight_duration,sunshine_duration,uv_index_max',
       past_days: '7',
       forecast_days: '5',
       timezone: 'auto'
@@ -83,7 +83,50 @@
   }
 
   function isFresh(weather) {
-    return !!(weather && weather._fetchedAt && Date.now() - weather._fetchedAt < WEATHER_TTL_MS);
+    // Si el caché es de una versión anterior (sin datos de luz solar), se vuelve a pedir
+    if (!weather || !weather.daily || !weather.daily.daylight_duration) return false;
+    return !!(weather._fetchedAt && Date.now() - weather._fetchedAt < WEATHER_TTL_MS);
+  }
+
+  function horaDe(iso) {
+    return iso ? String(iso).slice(11, 16) : '';
+  }
+
+  function fmtHoras(seg) {
+    if (seg == null) return '';
+    const min = Math.round(seg / 60);
+    return Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') + ' min';
+  }
+
+  // Luz solar del día (índice 7 = hoy, porque se piden 7 días pasados)
+  function luzSolar(weather, idx = 7) {
+    const d = weather && weather.daily;
+    if (!d || !d.daylight_duration || d.daylight_duration[idx] == null) return null;
+    const luz = d.daylight_duration[idx];
+    const ayer = d.daylight_duration[idx - 1];
+    const semana = d.daylight_duration[idx - 7];
+    const variacionMin = ayer != null ? Math.round((luz - ayer) / 60 * 10) / 10 : null;
+    const horas = luz / 3600;
+    const alargan = ayer != null && luz - ayer > 12; // más de ~0,2 min por día
+    let fotoperiodoNota;
+    if (horas >= 14.5 || (horas >= 13 && alargan)) fotoperiodoNota = 'Días largos' + (alargan ? ' y en aumento' : '') + ': las plantas fotoperiódicas siguen en vegetativo.';
+    else if (horas >= 13) fotoperiodoNota = 'Los días se acortan: algunas fotoperiódicas pueden empezar a prefloración.';
+    else fotoperiodoNota = 'Días cortos: las plantas fotoperiódicas tienden a florecer. Las automáticas no dependen de la luz.';
+    return {
+      horasLuz: round(horas, 1),
+      textoLuz: fmtHoras(luz),
+      amanecer: horaDe(d.sunrise && d.sunrise[idx]),
+      atardecer: horaDe(d.sunset && d.sunset[idx]),
+      horasSol: d.sunshine_duration ? round((d.sunshine_duration[idx] || 0) / 3600, 1) : null,
+      uv: d.uv_index_max ? round(d.uv_index_max[idx], 1) : null,
+      variacionMin,                       // + se alargan, − se acortan (min por día)
+      tendencia: variacionMin == null ? '' : variacionMin > 0.2 ? 'se alargan' : variacionMin < -0.2 ? 'se acortan' : 'estables',
+      variacionSemanaMin: semana != null ? Math.round((luz - semana) / 60) : null,
+      fotoperiodoTexto: Math.floor(horas) + '/' + (24 - Math.floor(horas)) + ' h (solar)',
+      fotoperiodoNota,
+      elevacion: weather.elevation != null ? Math.round(weather.elevation) : null,
+      zonaHoraria: weather.timezone || ''
+    };
   }
 
   // Convierte "YYYY-MM-DD HH:MM" (hora local del usuario) a milisegundos.
@@ -305,7 +348,12 @@
         tmin: round(d.temperature_2m_min?.[i]),
         lluvia: round(d.precipitation_sum?.[i]),
         probLluvia: d.precipitation_probability_max?.[i] ?? 0,
-        et0: round(d.et0_fao_evapotranspiration?.[i])
+        et0: round(d.et0_fao_evapotranspiration?.[i]),
+        horasLuz: d.daylight_duration ? round((d.daylight_duration[i] || 0) / 3600, 1) : null,
+        horasSol: d.sunshine_duration ? round((d.sunshine_duration[i] || 0) / 3600, 1) : null,
+        uv: d.uv_index_max ? round(d.uv_index_max[i], 1) : null,
+        amanecer: horaDe(d.sunrise?.[i]),
+        atardecer: horaDe(d.sunset?.[i])
       });
     }
     return out;
@@ -354,7 +402,7 @@
   root.HashishiRiego = {
     WEATHER_TTL_MS, NIVELES, KC_POR_ETAPA, CANOPIA_M2_POR_ETAPA,
     fetchWeather, geocode, locationKey, isFresh, parseLocalDate, esRegistroDeRiego,
-    evaluarLote, evaluarTodo, resumenActual, serieGrafico, pronosticoDiario,
+    evaluarLote, evaluarTodo, resumenActual, serieGrafico, pronosticoDiario, luzSolar,
     alertasANotificar, textoNotificacion
   };
 })(typeof self !== 'undefined' ? self : this);

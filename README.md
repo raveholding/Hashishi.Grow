@@ -21,6 +21,7 @@ Es una app web de un solo archivo (`index.html`), sin build, que se puede instal
 - **App en limpio**: arranca sin datos; todo se carga desde la app.
 - **Agregar, editar y eliminar** salas, lotes, productos y registros de bitácora.
 - **Deshacer / Rehacer** cualquier cambio (botones arriba, o Ctrl+Z / Ctrl+Y). Al eliminar un registro que consumió insumos, se devuelven al stock.
+- **Luz solar automática** por ubicación (amanecer, atardecer, horas de luz y de sol, UV, si los días se alargan o acortan); el fotoperíodo de exterior se completa solo.
 - **Clima & Riego de exterior** con [Open-Meteo](https://open-meteo.com) (gratis, sin clave): clima actual, pronóstico de 5 días y nivel de riego por lote (**urgente / pronto / sin urgencia**) con litros recomendados.
 - **Notificaciones de riego** (con botón para probarlas).
 - **Dashboard** con telemetría (exterior: clima real; interior: lecturas que cargues) y gráficos.
