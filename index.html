@@ -30,10 +30,19 @@
             mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
+            // Paleta del logo Hashishi Grow Labs: fondo verde profundo, verde menta y dorado
             slate: {
-              850: '#131d19',
-              925: '#0a120f',
-              950: '#060b09',
+              50: '#f2f7f6', 100: '#e3eeeb', 200: '#c9dcd7', 300: '#a3bfb8', 400: '#7f9d95',
+              500: '#5d7c75', 600: '#44625c', 700: '#2c4a46', 800: '#1b3533', 850: '#142a29',
+              900: '#0e2124', 925: '#0a1a1d', 950: '#061317'
+            },
+            emerald: {
+              50: '#ecfdf4', 100: '#d3f9e4', 200: '#a9f2cb', 300: '#81eda9', 400: '#62dc9f',
+              500: '#56d096', 600: '#36ae78', 700: '#258a5f', 800: '#1d6a4b', 900: '#17553d', 950: '#0a3022'
+            },
+            amber: {
+              50: '#fbf9e9', 100: '#f6f0c6', 200: '#eee28f', 300: '#e4d46a', 400: '#d9c85e',
+              500: '#d1bf53', 600: '#b39f37', 700: '#8c7b29', 800: '#6b5d22', 900: '#584c1f', 950: '#30290e'
             }
           }
         }
@@ -122,6 +131,7 @@
         linear-gradient(135deg, #0b1612 0%, #141c17 50%, #1f160d 100%);
     }
 
+
     /* ===== Tema claro dentro de la app (generado) ===== */
     html:not(.dark) body { background-color: #eef3f0; color: #13201a; }
     html:not(.dark) .themed [class*="from-slate-"] { background-image: none !important; background-color: #ffffff !important; }
@@ -131,7 +141,9 @@
     html:not(.dark) .themed .shadow-xl, html:not(.dark) .themed .shadow-2xl { box-shadow: 0 10px 30px rgba(15, 26, 21, 0.12) !important; }
     html:not(.dark) ::-webkit-scrollbar-track { background: #e6ede9; }
     html:not(.dark) ::-webkit-scrollbar-thumb { background: #b9c6bf; }
+    html:not(.dark) .themed .bg-slate-700, html:not(.dark) .themed.bg-slate-700 { background-color:rgba(213,223,218,1) !important; }
     html:not(.dark) .themed .bg-slate-800, html:not(.dark) .themed.bg-slate-800 { background-color:rgba(230,237,233,1) !important; }
+    html:not(.dark) .themed .bg-slate-800\/60, html:not(.dark) .themed.bg-slate-800\/60 { background-color:rgba(230,237,233,0.6) !important; }
     html:not(.dark) .themed .bg-slate-800\/90, html:not(.dark) .themed.bg-slate-800\/90 { background-color:rgba(230,237,233,0.9) !important; }
     html:not(.dark) .themed .bg-slate-900, html:not(.dark) .themed.bg-slate-900 { background-color:rgba(255,255,255,1) !important; }
     html:not(.dark) .themed .bg-slate-900\/50, html:not(.dark) .themed.bg-slate-900\/50 { background-color:rgba(255,255,255,0.5) !important; }
@@ -153,8 +165,9 @@
     html:not(.dark) .themed .border-slate-800, html:not(.dark) .themed.border-slate-800 { border-color:rgba(214,224,218,1) !important; }
     html:not(.dark) .themed .border-slate-800\/80, html:not(.dark) .themed.border-slate-800\/80 { border-color:rgba(214,224,218,0.8) !important; }
     html:not(.dark) .themed .border-slate-800\/90, html:not(.dark) .themed.border-slate-800\/90 { border-color:rgba(214,224,218,0.9) !important; }
+    html:not(.dark) .themed .divide-slate-800 > * + *, html:not(.dark) .themed.divide-slate-800 > * + * { border-color:rgba(214,224,218,1) !important; }
     html:not(.dark) .themed .divide-slate-800\/70 > * + *, html:not(.dark) .themed.divide-slate-800\/70 > * + * { border-color:rgba(214,224,218,0.7) !important; }
-    html:not(.dark) .themed .group:hover .group-hover\:text-emerald-300 { color:#047857 !important; }
+    html:not(.dark) .themed .group:hover .group-hover\:text-emerald-300 { color:#1f7a52 !important; }
     html:not(.dark) .themed .hover\:bg-slate-700:hover, html:not(.dark) .themed.hover\:bg-slate-700:hover { background-color:rgba(213,223,218,1) !important; }
     html:not(.dark) .themed .hover\:bg-slate-800:hover, html:not(.dark) .themed.hover\:bg-slate-800:hover { background-color:rgba(230,237,233,1) !important; }
     html:not(.dark) .themed .hover\:bg-slate-800\/40:hover, html:not(.dark) .themed.hover\:bg-slate-800\/40:hover { background-color:rgba(230,237,233,0.4) !important; }
@@ -162,22 +175,22 @@
     html:not(.dark) .themed .hover\:bg-slate-900:hover, html:not(.dark) .themed.hover\:bg-slate-900:hover { background-color:rgba(255,255,255,1) !important; }
     html:not(.dark) .themed .hover\:border-slate-500:hover, html:not(.dark) .themed.hover\:border-slate-500:hover { border-color:rgba(154,171,162,1) !important; }
     html:not(.dark) .themed .hover\:border-slate-700:hover, html:not(.dark) .themed.hover\:border-slate-700:hover { border-color:rgba(199,211,204,1) !important; }
-    html:not(.dark) .themed .hover\:text-emerald-300:hover, html:not(.dark) .themed.hover\:text-emerald-300:hover { color:#047857 !important; }
+    html:not(.dark) .themed .hover\:text-emerald-300:hover, html:not(.dark) .themed.hover\:text-emerald-300:hover { color:#1f7a52 !important; }
     html:not(.dark) .themed .hover\:text-rose-300:hover, html:not(.dark) .themed.hover\:text-rose-300:hover { color:#be123c !important; }
     html:not(.dark) .themed .hover\:text-slate-100:hover, html:not(.dark) .themed.hover\:text-slate-100:hover { color:#13201a !important; }
     html:not(.dark) .themed .hover\:text-slate-200:hover, html:not(.dark) .themed.hover\:text-slate-200:hover { color:#1c2a23 !important; }
     html:not(.dark) .themed .hover\:text-slate-600:hover, html:not(.dark) .themed.hover\:text-slate-600:hover { color:#4b5a52 !important; }
     html:not(.dark) .themed .hover\:text-white:hover, html:not(.dark) .themed.hover\:text-white:hover { color:#0f1a15 !important; }
     html:not(.dark) .themed .placeholder-slate-500::placeholder, html:not(.dark) .themed.placeholder-slate-500::placeholder { color:#8a9891 !important; }
-    html:not(.dark) .themed .text-amber-100, html:not(.dark) .themed.text-amber-100 { color:#b45309 !important; }
-    html:not(.dark) .themed .text-amber-200, html:not(.dark) .themed.text-amber-200 { color:#b45309 !important; }
-    html:not(.dark) .themed .text-amber-300, html:not(.dark) .themed.text-amber-300 { color:#b45309 !important; }
-    html:not(.dark) .themed .text-amber-300\/80, html:not(.dark) .themed.text-amber-300\/80 { color:#b45309 !important; }
-    html:not(.dark) .themed .text-amber-400, html:not(.dark) .themed.text-amber-400 { color:#d97706 !important; }
-    html:not(.dark) .themed .text-emerald-200, html:not(.dark) .themed.text-emerald-200 { color:#047857 !important; }
-    html:not(.dark) .themed .text-emerald-300, html:not(.dark) .themed.text-emerald-300 { color:#047857 !important; }
-    html:not(.dark) .themed .text-emerald-400, html:not(.dark) .themed.text-emerald-400 { color:#059669 !important; }
-    html:not(.dark) .themed .text-emerald-400\/80, html:not(.dark) .themed.text-emerald-400\/80 { color:#059669 !important; }
+    html:not(.dark) .themed .text-amber-100, html:not(.dark) .themed.text-amber-100 { color:#7a6a1f !important; }
+    html:not(.dark) .themed .text-amber-200, html:not(.dark) .themed.text-amber-200 { color:#7a6a1f !important; }
+    html:not(.dark) .themed .text-amber-300, html:not(.dark) .themed.text-amber-300 { color:#7a6a1f !important; }
+    html:not(.dark) .themed .text-amber-300\/80, html:not(.dark) .themed.text-amber-300\/80 { color:#7a6a1f !important; }
+    html:not(.dark) .themed .text-amber-400, html:not(.dark) .themed.text-amber-400 { color:#8c7b29 !important; }
+    html:not(.dark) .themed .text-emerald-200, html:not(.dark) .themed.text-emerald-200 { color:#1f7a52 !important; }
+    html:not(.dark) .themed .text-emerald-300, html:not(.dark) .themed.text-emerald-300 { color:#1f7a52 !important; }
+    html:not(.dark) .themed .text-emerald-400, html:not(.dark) .themed.text-emerald-400 { color:#258a5f !important; }
+    html:not(.dark) .themed .text-emerald-400\/80, html:not(.dark) .themed.text-emerald-400\/80 { color:#258a5f !important; }
     html:not(.dark) .themed .text-purple-300, html:not(.dark) .themed.text-purple-300 { color:#7e22ce !important; }
     html:not(.dark) .themed .text-purple-400, html:not(.dark) .themed.text-purple-400 { color:#9333ea !important; }
     html:not(.dark) .themed .text-rose-200, html:not(.dark) .themed.text-rose-200 { color:#be123c !important; }
@@ -198,6 +211,12 @@
     /* Textos largos no desbordan en pantallas chicas */
     .themed p, .themed h1, .themed h2, .themed h3, .themed h4, .themed span { overflow-wrap: anywhere; }
     .pin-key { height: clamp(2.4rem, 6.2dvh, 3.1rem); }
+    /* Campos que nunca se salen del ancho (flex/grids en celular) */
+    .themed input, .themed select, .themed textarea { min-width: 0; max-width: 100%; }
+    .themed form { overflow-x: hidden; }
+    /* En la pantalla de ingreso no se muestran la barra inferior ni el botón del asistente */
+    body:has(#auth-screen:not(.hidden)) #mobile-nav,
+    body:has(#auth-screen:not(.hidden)) #fab-ai-assistant { display: none !important; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -493,7 +512,7 @@
             <img src="icons/logo-mark.png" alt="" width="28" height="28" class="w-7 h-7" />
           </div>
           <div class="min-w-0">
-            <h1 id="page-title" class="text-base sm:text-lg font-bold text-white tracking-tight truncate">Panel Operativo</h1>
+            <h1 id="page-title" class="text-sm sm:text-lg font-bold text-white tracking-tight truncate">Panel Operativo</h1>
             <p class="hidden sm:block text-xs text-slate-400">Hashishi Grow • Trazabilidad multiespecie, control ambiental e inventario integrado</p>
           </div>
         </div>
@@ -504,7 +523,7 @@
             <button id="btn-undo" onclick="undoLast()" disabled class="p-2 flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer">
               <i data-lucide="undo-2" class="w-4 h-4"></i><span class="hidden xl:inline">Deshacer</span>
             </button>
-            <button id="btn-redo" onclick="redoLast()" disabled class="p-2 flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border-l border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">
+            <button id="btn-redo" onclick="redoLast()" disabled class="hidden min-[400px]:flex p-2 items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border-l border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">
               <i data-lucide="redo-2" class="w-4 h-4"></i><span class="hidden xl:inline">Rehacer</span>
             </button>
           </div>
@@ -764,7 +783,7 @@
               <button onclick="refreshWeather(true)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Actualizar clima
               </button>
-              <button id="btn-notif-enable" onclick="enableNotifications()" class="text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+              <button id="btn-notif-enable" onclick="enableNotifications()" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
                 <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> <span id="notif-enable-label">Activar notificaciones</span>
               </button>
               <button onclick="testNotification()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
@@ -1243,13 +1262,13 @@
       </div>
 
       <!-- Área Imprimible -->
-      <div id="qr-printable-area" class="bg-white text-slate-950 rounded-xl p-4 border-2 border-slate-300 flex items-center gap-4">
+      <div id="qr-printable-area" class="bg-white text-slate-950 rounded-xl p-3 sm:p-4 border-2 border-slate-300 flex items-center gap-3 sm:gap-4">
         <div class="shrink-0 bg-white p-1 border border-slate-200 rounded-lg">
           <canvas id="qr-canvas"></canvas>
         </div>
         <div class="min-w-0 flex-1 space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-mono font-bold uppercase tracking-wider bg-slate-900 text-amber-400 px-2 py-0.5 rounded">HASHISHI GROW LABS</span>
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <span class="max-w-full truncate text-[9px] font-mono font-bold uppercase tracking-wide bg-[#07120f] text-amber-400 px-1.5 py-0.5 rounded">HASHISHI GROW LABS</span>
             <span id="qr-label-fecha" class="text-[10px] font-mono text-slate-600"></span>
           </div>
           <div id="qr-label-code" class="font-mono text-base font-extrabold tracking-tight text-slate-950"></div>
@@ -1317,7 +1336,7 @@
             <label class="block text-[11px] text-slate-400 mb-1">Código Barras Insumo</label>
             <div class="flex gap-1.5">
               <select id="sim-scan-insumo" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white truncate"></select>
-              <button onclick="triggerSimulatedInsumoScan()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer">Abrir</button>
+              <button onclick="triggerSimulatedInsumoScan()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer">Abrir</button>
             </div>
           </div>
         </div>
@@ -1539,7 +1558,7 @@
           <div class="flex gap-2">
             <input type="text" id="sala-ubic-buscar" placeholder="Ciudad o localidad (ej: Salta)" onkeydown="if(event.key==='Enter'){event.preventDefault();searchSalaLocation();}" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
             <button type="button" onclick="searchSalaLocation()" class="px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Buscar"><i data-lucide="search" class="w-4 h-4"></i></button>
-            <button type="button" onclick="useMyLocationForSala()" class="px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 cursor-pointer" title="Usar mi ubicación actual"><i data-lucide="locate-fixed" class="w-4 h-4"></i></button>
+            <button type="button" onclick="useMyLocationForSala()" class="px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer" title="Usar mi ubicación actual"><i data-lucide="locate-fixed" class="w-4 h-4"></i></button>
           </div>
           <div id="sala-ubic-resultados" class="space-y-1"></div>
           <input type="hidden" id="sala-lat" /><input type="hidden" id="sala-lon" /><input type="hidden" id="sala-ubic-nombre" />
@@ -2351,8 +2370,8 @@
         data: {
           labels: serie.labels,
           datasets: [
-            { label: 'VPD (kPa)', data: serie.vpd, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.12)', borderWidth: 2.5, tension: 0.35, fill: true, yAxisID: 'yVpd' },
-            { label: 'Temp (°C)', data: serie.temp, borderColor: '#fbbf24', borderWidth: 2, borderDash: [4, 4], tension: 0.35, yAxisID: 'yTemp' },
+            { label: 'VPD (kPa)', data: serie.vpd, borderColor: '#56d096', backgroundColor: 'rgba(86, 208, 150, 0.14)', borderWidth: 2.5, tension: 0.35, fill: true, yAxisID: 'yVpd' },
+            { label: 'Temp (°C)', data: serie.temp, borderColor: '#d1bf53', borderWidth: 2, borderDash: [4, 4], tension: 0.35, yAxisID: 'yTemp' },
             { label: 'Humedad (%)', data: serie.humedad, borderColor: '#38bdf8', borderWidth: 1.8, tension: 0.35, yAxisID: 'yTemp' }
           ]
         },
@@ -2363,7 +2382,7 @@
           plugins: { legend: { labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } } } },
           scales: {
             x: { grid: { color: 'rgba(30, 41, 59, 0.5)' }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } } },
-            yVpd: { type: 'linear', position: 'left', suggestedMin: 0, suggestedMax: 2.2, grid: { color: 'rgba(30, 41, 59, 0.5)' }, ticks: { color: '#10b981', font: { family: 'JetBrains Mono', size: 10 } } },
+            yVpd: { type: 'linear', position: 'left', suggestedMin: 0, suggestedMax: 2.2, grid: { color: 'rgba(30, 41, 59, 0.5)' }, ticks: { color: '#56d096', font: { family: 'JetBrains Mono', size: 10 } } },
             yTemp: { type: 'linear', position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } } }
           }
         }
@@ -3938,14 +3957,14 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
         notifLabel.textContent = on ? 'Notificaciones activas' : 'Activar notificaciones';
         notifBtn.className = on
           ? 'text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer'
-          : 'text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer';
+          : 'text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer';
       }
     }
 
     function riegoRowHTML(r, compacto) {
       const colores = riegoBadgeClass(r.nivel);
       const boton = (r.nivel === 'alta' || r.nivel === 'media' || r.sinRegistro) && r.nivel !== 'na'
-        ? `<button onclick="registerQuickRiego('${r.loteId}', ${r.litrosTotales || 0})" class="shrink-0 text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"><i data-lucide="droplet" class="w-3.5 h-3.5"></i> Ya regué${r.litrosTotales ? ' ' + r.litrosTotales + ' L' : ''}</button>`
+        ? `<button onclick="registerQuickRiego('${r.loteId}', ${r.litrosTotales || 0})" class="shrink-0 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"><i data-lucide="droplet" class="w-3.5 h-3.5"></i> Ya regué${r.litrosTotales ? ' ' + r.litrosTotales + ' L' : ''}</button>`
         : '';
       return `
         <div class="p-3 rounded-xl border ${colores} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -3998,7 +4017,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
             <i data-lucide="sun" class="w-8 h-8 text-amber-400 mx-auto"></i>
             <p class="text-sm text-slate-300 font-medium">No hay espacios de exterior</p>
             <p class="text-xs text-slate-500">Creá un espacio de exterior con su ubicación para recibir clima y alertas de riego.</p>
-            <button onclick="openNewSalaModal('exterior')" class="inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i> Crear espacio exterior</button>
+            <button onclick="openNewSalaModal('exterior')" class="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i> Crear espacio exterior</button>
           </div>`;
         lucide.createIcons();
         return;

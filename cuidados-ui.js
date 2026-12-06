@@ -116,7 +116,7 @@ function renderCuidados() {
   sugEl.innerHTML = sugs.map(s => {
     const t = _C().TIPOS[s.tipo] || _C().TIPOS.otro;
     const boton = s.soloAviso
-      ? `<button onclick="switchTab('riego')" class="shrink-0 text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 px-3 py-2 rounded-xl cursor-pointer">Ver riego</button>`
+      ? `<button onclick="switchTab('riego')" class="shrink-0 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-2 rounded-xl cursor-pointer">Ver riego</button>`
       : `<button onclick="aceptarSugerencia('${esc(s.clave)}')" class="shrink-0 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-2 rounded-xl cursor-pointer">Agregar</button>
          <button onclick="descartarSugerencia('${esc(s.clave)}')" class="shrink-0 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Descartar 2 semanas"><i data-lucide="x" class="w-4 h-4"></i></button>`;
     return `
