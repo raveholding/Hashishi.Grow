@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Hashishi Grow | Trazabilidad Agritech & Gestión Multicultivo</title>
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
@@ -23,6 +23,7 @@
       darkMode: 'class',
       theme: {
         extend: {
+          spacing: { '68': '17rem' },
           fontFamily: {
             sans: ['Inter', 'sans-serif'],
             mono: ['JetBrains Mono', 'monospace'],
@@ -47,6 +48,16 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
 
   <style>
+    /* Áreas seguras (celulares con muesca / barra de gestos) */
+    #mobile-nav { height: calc(4rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); padding-left: max(.5rem, env(safe-area-inset-left)); padding-right: max(.5rem, env(safe-area-inset-right)); }
+    #fab-ai-assistant { bottom: calc(5rem + env(safe-area-inset-bottom)); right: max(1rem, env(safe-area-inset-right)); }
+    @media (min-width: 1024px) {
+      #main-app-shell { padding-bottom: 0 !important; }
+      #fab-ai-assistant { bottom: 1.5rem; right: 1.5rem; }
+    }
+    /* Evita que el contenido se corra a los costados */
+    html, body { max-width: 100%; overflow-x: clip; }
+
     /* Scrollbar refinado */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0a120f; }
@@ -99,7 +110,7 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden">
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- TOAST / NOTIFICACIONES FLOTANTES -->
   <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -341,10 +352,10 @@
   <!-- ===================================================================== -->
   <!-- LAYOUT PRINCIPAL DEL SISTEMA (OCULTO HASTA INGRESAR CON PIN)          -->
   <!-- ===================================================================== -->
-  <div id="main-app-shell" class="hidden min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0">
+  <div id="main-app-shell" class="hidden min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0" style="padding-bottom:calc(5rem + env(safe-area-inset-bottom))">
 
     <!-- SIDEBAR ESCRITORIO -->
-    <aside class="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-925 border-r border-slate-800/80 z-30">
+    <aside class="hidden lg:flex lg:w-[17rem] lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen bg-slate-925 border-r border-slate-800/80 z-30">
       <!-- Brand Header Hashishi Grow -->
       <div class="flex items-center justify-between h-16 px-5 border-b border-slate-800/80">
         <div class="flex items-center gap-3">
@@ -433,7 +444,7 @@
     </aside>
 
     <!-- CONTENIDO PRINCIPAL -->
-    <div class="flex-1 lg:pl-68 flex flex-col min-w-0">
+    <div class="flex-1 flex flex-col min-w-0">
 
       <!-- TOPBAR MÓVIL Y ESCRITORIO -->
       <header class="sticky top-0 z-20 h-16 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 flex items-center justify-between gap-4">
@@ -808,7 +819,7 @@
   </button>
 
   <!-- BARRA INFERIOR MÓVIL -->
-  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-925/95 backdrop-blur-lg border-t border-slate-800 z-30 flex items-center justify-around h-16 px-2">
+  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-925/95 backdrop-blur-lg border-t border-slate-800 z-30 flex items-center justify-around h-16 px-2">
     <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-emerald-400 text-[11px] font-medium py-1 px-2">
       <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
       <span>Inicio</span>
