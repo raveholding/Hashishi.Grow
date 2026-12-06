@@ -55,6 +55,8 @@
       #main-app-shell { padding-bottom: 0 !important; }
       #fab-ai-assistant { bottom: 1.5rem; right: 1.5rem; }
     }
+    /* En celular el asistente vive en el menú: el botón flotante tapaba contenido */
+    @media (max-width: 1023px) { #fab-ai-assistant { display: none !important; } }
     /* Evita que el contenido se corra a los costados */
     html, body { max-width: 100%; overflow-x: clip; }
 
@@ -411,6 +413,23 @@
           <span>Clima & Riego</span>
           <span id="badge-riego-alert" class="hidden ml-auto text-xs font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 rounded-full">!</span>
         </button>
+        <button onclick="switchTab('cuidados')" data-nav="cuidados" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="alarm-clock" class="w-4 h-4"></i>
+          <span>Recordatorios</span>
+          <span id="badge-cuidados" class="hidden ml-auto text-xs font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('diagnostico')" data-nav="diagnostico" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="briefcase-medical" class="w-4 h-4"></i>
+          <span>Diagnóstico</span>
+        </button>
+        <button onclick="switchTab('identificar')" data-nav="identificar" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="scan-search" class="w-4 h-4"></i>
+          <span>Identificar plantas</span>
+        </button>
+        <button onclick="switchTab('guia')" data-nav="guia" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="book-open-text" class="w-4 h-4"></i>
+          <span>Guía de cuidados</span>
+        </button>
         <button onclick="switchTab('asistente')" data-nav="asistente" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
           <i data-lucide="bot" class="w-4 h-4"></i>
           <span>Asistente IA</span>
@@ -449,7 +468,8 @@
       <!-- TOPBAR MÓVIL Y ESCRITORIO -->
       <header class="sticky top-0 z-20 h-16 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="lg:hidden w-8 h-8 rounded-lg bg-[#0d1c16] border border-amber-500/40 flex items-center justify-center">
+          <button onclick="abrirMenuMovil()" class="lg:hidden p-2 -ml-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer" aria-label="Abrir menú"><i data-lucide="menu" class="w-5 h-5"></i></button>
+          <div class="hidden sm:flex lg:hidden w-8 h-8 rounded-lg bg-[#0d1c16] border border-amber-500/40 flex items-center justify-center">
             <svg width="20" height="20" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M20 2L35.5885 11V29L20 38L4.41154 29V11L20 2Z" stroke="#10B981" stroke-width="2.5" fill="#091510"/>
               <path d="M20 10C20 10 23.5 16.5 23.5 21.5C23.5 24.5 21.8 26.8 20 28C18.2 26.8 16.5 24.5 16.5 21.5C16.5 16.5 20 10 20 10Z" fill="#10B981"/>
@@ -551,6 +571,7 @@
 
           <!-- Bienvenida / primeros pasos (solo si no hay datos) -->
           <div id="dashboard-onboarding" class="hidden bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-5 space-y-3"></div>
+          <div id="dashboard-cuidados" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3"></div>
 
           <!-- Resumen de riego exterior -->
           <div id="dashboard-riego" class="hidden"></div>
@@ -616,6 +637,13 @@
 
         <!-- ==================== VISTA 2: SALAS Y LOTES ==================== -->
         <section id="view-cultivos" class="hidden space-y-6">
+          <div class="rounded-3xl bg-gradient-to-b from-emerald-500/15 to-transparent p-4 sm:p-5 space-y-4">
+            <div>
+              <h2 class="text-3xl font-extrabold text-white tracking-tight">Mis plantas</h2>
+              <p class="text-sm text-slate-400 mt-1">Organizá tus plantas y hacelas felices</p>
+            </div>
+            <div id="cultivos-seg" class="flex gap-1 p-1 rounded-2xl bg-slate-900 border border-slate-800"></div>
+          </div>
           <!-- Filtros de Sala y Especie -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 p-4 rounded-2xl">
             <div class="flex flex-wrap items-center gap-2" id="sala-filter-pills"></div>
@@ -631,6 +659,7 @@
 
           <!-- Contenedor de Salas y sus Lotes -->
           <div id="salas-container" class="space-y-6"></div>
+          <div id="plantas-container" class="hidden"></div>
         </section>
 
         <!-- ==================== VISTA 3: TRAZABILIDAD COMPLETA ==================== -->
@@ -735,6 +764,116 @@
           </div>
         </section>
 
+        <!-- ==================== VISTA: RECORDATORIOS Y CALENDARIO ==================== -->
+        <section id="view-cuidados" class="hidden space-y-5">
+          <div class="rounded-3xl bg-gradient-to-b from-emerald-500/15 to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <h2 class="text-3xl font-extrabold text-white tracking-tight">Recordatorios</h2>
+              <p class="text-sm text-slate-400 mt-1">Cuidá cada una de tus plantas</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openRecordatorioModal()" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo</button>
+              <button onclick="enableNotifications()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"><i data-lucide="bell-ring" class="w-4 h-4 text-sky-400"></i> Activar avisos</button>
+              <button onclick="exportarCalendarioICS()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"><i data-lucide="calendar-arrow-down" class="w-4 h-4 text-emerald-400"></i> A mi calendario</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i data-lucide="alarm-clock" class="w-4 h-4 text-emerald-400"></i> Para hoy <span id="cuidados-hoy-count" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0</span></h3>
+            <div id="cuidados-hoy" class="space-y-2"></div>
+          </div>
+
+          <div class="hidden bg-slate-900/80 border border-amber-500/20 rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i> Sugerencias inteligentes <span class="text-[11px] font-normal text-slate-400">según clima, etapa y tu bitácora</span></h3>
+            <div id="cuidados-sugerencias" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+            <div id="cuidados-calendario"></div>
+            <div id="cuidados-dia" class="mt-4 pt-4 border-t border-slate-800"></div>
+          </div>
+
+          <details class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+            <summary class="text-sm font-semibold text-white cursor-pointer list-none flex items-center justify-between">Todos los recordatorios <span id="cuidados-todos-count" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0</span></summary>
+            <div id="cuidados-todos" class="mt-3 space-y-2"></div>
+          </details>
+
+          <p class="text-[11px] text-slate-500 leading-relaxed bg-slate-900/50 border border-slate-800 rounded-xl p-3">
+            La semana empieza el lunes. Los avisos llegan con la app abierta o instalada (en Android/Chrome también en segundo plano; en iPhone hay que agregarla a inicio). Para alarmas garantizadas con la app cerrada, usá <b class="text-slate-300">“A mi calendario”</b>: descarga un archivo .ics que Google Calendar, Apple Calendar y Outlook importan con sus propias alarmas.
+          </p>
+        </section>
+
+        <!-- ==================== VISTA: DIAGNÓSTICO ==================== -->
+        <section id="view-diagnostico" class="hidden space-y-5">
+          <div class="rounded-3xl bg-gradient-to-b from-emerald-500/15 to-transparent p-4 sm:p-5">
+            <h2 class="text-3xl font-extrabold text-white tracking-tight">Diagnóstico</h2>
+            <p class="text-sm text-slate-400 mt-1">Revivé tus plantas con diagnósticos sencillos</p>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 text-center space-y-4">
+            <div class="text-7xl leading-none">🪴</div>
+            <div>
+              <h3 class="text-xl font-bold text-white">Diagnosticá una planta enferma</h3>
+              <p class="text-sm text-slate-400 mt-1">Sacale una foto al sector afectado y la IA te dice qué puede ser y qué hacer</p>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-2">
+              <button onclick="abrirFotoPlanta('diagnostico')" class="w-full sm:w-72 flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base px-6 py-3.5 rounded-full shadow-lg shadow-emerald-500/20 cursor-pointer"><i data-lucide="camera" class="w-5 h-5"></i> Autodiagnóstico</button>
+              <button onclick="abrirFotoPlanta('diagnostico', true)" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-sm px-4 py-3 rounded-full cursor-pointer"><i data-lucide="image" class="w-4 h-4"></i> Elegir de la galería</button>
+            </div>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2 mb-3"><i data-lucide="scan-search" class="w-5 h-5 text-emerald-400"></i> Problemas comunes <span class="text-[11px] font-normal text-slate-500">guía sin conexión</span></h3>
+            <div id="diag-comunes" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+          </div>
+          <div class="hidden">
+            <h3 class="text-lg font-bold text-white mb-3">Mis diagnósticos</h3>
+            <div id="diag-historial" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: IDENTIFICAR ==================== -->
+        <section id="view-identificar" class="hidden space-y-5">
+          <div class="rounded-3xl bg-gradient-to-b from-emerald-500/15 to-transparent p-4 sm:p-5">
+            <h2 class="text-3xl font-extrabold text-white tracking-tight">Encontrá plantas</h2>
+            <p class="text-sm text-slate-400 mt-1">Sumá todas tus plantas para cuidarlas fácil</p>
+            <div class="relative mt-4">
+              <input id="ident-buscar" oninput="renderIdentificar(); lucide.createIcons()" type="search" placeholder="Buscar plantas" class="w-full bg-slate-900 border border-slate-700 rounded-full pl-5 pr-14 py-3.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 outline-none" />
+              <span class="absolute right-1.5 top-1.5 w-10 h-10 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center"><i data-lucide="search" class="w-4 h-4"></i></span>
+            </div>
+            <div id="ident-resultados" class="hidden mt-3 space-y-2"></div>
+          </div>
+          <div class="flex flex-col items-center gap-3 py-6">
+            <button onclick="abrirFotoPlanta('identificacion')" class="w-40 h-40 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 shadow-2xl shadow-emerald-500/30 flex items-center justify-center cursor-pointer hover:scale-105 transition" aria-label="Identificar con foto"><i data-lucide="camera" class="w-16 h-16"></i></button>
+            <p class="text-sm font-semibold text-white">Identificá una planta con una foto</p>
+            <button onclick="abrirFotoPlanta('identificacion', true)" class="text-xs text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i> o elegila de la galería</button>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white mb-3">Buscar por tipo de planta</h3>
+            <div id="ident-categorias" class="grid grid-cols-3 sm:grid-cols-4 gap-4"></div>
+          </div>
+          <div class="hidden">
+            <h3 class="text-lg font-bold text-white mb-3">Mis identificaciones</h3>
+            <div id="ident-historial" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: GUÍA DE CUIDADOS ==================== -->
+        <section id="view-guia" class="hidden space-y-5">
+          <div class="rounded-3xl bg-gradient-to-b from-emerald-500/15 to-transparent p-4 sm:p-5">
+            <h2 class="text-3xl font-extrabold text-white tracking-tight">Guía de cuidados</h2>
+            <p class="text-sm text-slate-400 mt-1">El conocimiento sobre plantas es poder</p>
+            <div class="relative mt-4">
+              <input id="guia-buscar" oninput="renderGuia(); lucide.createIcons()" type="search" placeholder="Buscar guías de cuidado" class="w-full bg-slate-900 border border-slate-700 rounded-full pl-5 pr-14 py-3.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 outline-none" />
+              <span class="absolute right-1.5 top-1.5 w-10 h-10 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center"><i data-lucide="search" class="w-4 h-4"></i></span>
+            </div>
+          </div>
+          <div id="guia-cats" class="flex gap-2 overflow-x-auto pb-1"></div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Plantas populares</h3>
+            <p class="text-xs text-slate-400 mb-3">Guías para tus favoritas, sin conexión y sin costo</p>
+            <div id="guia-lista" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+          </div>
+        </section>
+
         <!-- ==================== VISTA 5: ASISTENTE IA AGRONÓMICO & OPERATIVO ==================== -->
         <section id="view-asistente" class="hidden space-y-4">
           <div class="bg-slate-900/85 border border-slate-800 rounded-2xl overflow-hidden flex flex-col h-[calc(100vh-11.5rem)] lg:h-[calc(100vh-8.5rem)] min-h-[500px]">
@@ -820,35 +959,116 @@
 
   <!-- BARRA INFERIOR MÓVIL -->
   <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-925/95 backdrop-blur-lg border-t border-slate-800 z-30 flex items-center justify-around h-16 px-2">
-    <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-emerald-400 text-[11px] font-medium py-1 px-2">
-      <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
-      <span>Inicio</span>
+    <button onclick="switchTab('cuidados')" data-nav="cuidados" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-slate-400 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0">
+      <i data-lucide="alarm-clock" class="w-6 h-6"></i>
+      <span class="truncate max-w-full">Tareas</span>
+      <span id="badge-cuidados-mobile" class="hidden absolute top-0 right-3 w-2.5 h-2.5 rounded-full bg-rose-500"></span>
     </button>
-    <button onclick="switchTab('cultivos')" data-nav="cultivos" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
-      <i data-lucide="layers" class="w-5 h-5"></i>
-      <span>Salas</span>
+    <button onclick="switchTab('diagnostico')" data-nav="diagnostico" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-slate-400 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0">
+      <i data-lucide="briefcase-medical" class="w-6 h-6"></i>
+      <span class="truncate max-w-full">Diagnóstico</span>
     </button>
-    <button onclick="switchTab('riego')" data-nav="riego" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
-      <i data-lucide="cloud-sun-rain" class="w-5 h-5"></i>
-      <span>Riego</span>
-      <span id="badge-riego-mobile" class="hidden absolute top-0 right-1 w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+    <button onclick="switchTab('identificar')" data-nav="identificar" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-slate-400 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0">
+      <i data-lucide="search" class="w-6 h-6"></i>
+      <span class="truncate max-w-full">Identificar</span>
     </button>
-    <button onclick="openScannerModal()" class="flex items-center justify-center w-12 h-12 -mt-5 rounded-2xl bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/30 border-4 border-slate-950">
-      <i data-lucide="qr-code" class="w-5 h-5 stroke-[2.5]"></i>
+    <button onclick="switchTab('guia')" data-nav="guia" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-slate-400 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0">
+      <i data-lucide="book-open-text" class="w-6 h-6"></i>
+      <span class="truncate max-w-full">Guía</span>
     </button>
-    <button onclick="switchTab('trazabilidad')" data-nav="trazabilidad" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
-      <i data-lucide="git-commit-horizontal" class="w-5 h-5"></i>
-      <span>Bitácora</span>
-    </button>
-    <button onclick="switchTab('stock')" data-nav="stock" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
-      <i data-lucide="package" class="w-5 h-5"></i>
-      <span>Stock</span>
+    <button onclick="switchTab('cultivos')" data-nav="cultivos" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-slate-400 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0">
+      <i data-lucide="sprout" class="w-6 h-6"></i>
+      <span class="truncate max-w-full">Mis plantas</span>
     </button>
   </nav>
 
   <!-- ===================================================================== -->
   <!-- MODALES DEL SISTEMA                                                   -->
   <!-- ===================================================================== -->
+
+  <!-- ===== Cuidados: entradas de foto (cámara y galería) ===== -->
+  <input type="file" id="input-foto-camara" accept="image/*" capture="environment" class="hidden" onchange="onFotoElegida(this)" />
+  <input type="file" id="input-foto-galeria" accept="image/*" class="hidden" onchange="onFotoElegida(this)" />
+
+  <!-- MODAL: ANÁLISIS POR FOTO (identificar / diagnosticar) -->
+  <div id="modal-analisis" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[94vh] flex flex-col shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="analisis-titulo" class="text-base font-bold text-white">Analizar planta</h3>
+        <button onclick="closeModal('modal-analisis')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="analisis-contenido" class="p-4 space-y-3 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE DE PLANTA / SÍNTOMAS -->
+  <div id="modal-planta-detalle" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[94vh] flex flex-col shadow-2xl">
+      <div class="p-3 border-b border-slate-800 flex justify-end">
+        <button onclick="closeModal('modal-planta-detalle')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="planta-detalle-contenido" class="p-4 space-y-3 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECORDATORIO -->
+  <div id="modal-recordatorio" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="rec-modal-title" class="text-base font-bold text-white">Nuevo recordatorio</h3>
+        <button onclick="closeModal('modal-recordatorio')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="guardarRecordatorio(event)" class="space-y-3.5">
+        <input type="hidden" id="rec-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-[11px] text-slate-400 mb-1">Tipo de tarea</label>
+            <select id="rec-tipo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"></select></div>
+          <div><label class="block text-[11px] text-slate-400 mb-1">Planta / lote</label>
+            <select id="rec-lote" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"></select></div>
+        </div>
+        <div><label class="block text-[11px] text-slate-400 mb-1">Título</label>
+          <input id="rec-titulo" type="text" required maxlength="120" placeholder="Ej: Regar los tomates" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1"><label class="block text-[11px] text-slate-400 mb-1">Fecha</label>
+            <input id="rec-fecha" type="date" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div>
+          <div><label class="block text-[11px] text-slate-400 mb-1">Hora</label>
+            <input id="rec-hora" type="time" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div>
+          <div><label class="block text-[11px] text-slate-400 mb-1">Repetir cada (días)</label>
+            <input id="rec-intervalo" type="number" min="1" max="365" placeholder="No repite" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" /></div>
+        </div>
+        <div><label class="block text-[11px] text-slate-400 mb-1">Notas</label>
+          <textarea id="rec-notas" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"></textarea></div>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button id="rec-delete" type="button" onclick="eliminarRecordatorio(document.getElementById('rec-id').value)" class="hidden px-3 py-2 rounded-xl text-xs bg-rose-500/10 text-rose-300 border border-rose-500/30 cursor-pointer">Eliminar</button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="closeModal('modal-recordatorio')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Guardar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MENÚ MÓVIL (resto de las secciones) -->
+  <div id="modal-menu-movil" class="hidden lg:hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm" onclick="if(event.target===this) cerrarMenuMovil()">
+    <div class="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-slate-925 border-r border-slate-800 p-4 flex flex-col gap-1 overflow-y-auto" style="padding-top:max(1rem, env(safe-area-inset-top)); padding-bottom:max(1rem, env(safe-area-inset-bottom))">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-sm font-bold text-white">Hashishi Grow</span>
+        <button onclick="cerrarMenuMovil()" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 cursor-pointer" aria-label="Cerrar menú"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <button onclick="irDesdeMenu('dashboard')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="layout-dashboard" class="w-4 h-4 text-emerald-400"></i> Panel operativo</button>
+      <button onclick="irDesdeMenu('riego')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="cloud-sun-rain" class="w-4 h-4 text-sky-400"></i> Clima y riego</button>
+      <button onclick="irDesdeMenu('trazabilidad')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="git-commit-horizontal" class="w-4 h-4 text-emerald-400"></i> Bitácora y trazabilidad</button>
+      <button onclick="irDesdeMenu('stock')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="package" class="w-4 h-4 text-amber-400"></i> Stock e insumos</button>
+      <button onclick="irDesdeMenu('asistente')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="bot" class="w-4 h-4 text-teal-400"></i> Asistente IA</button>
+      <div class="border-t border-slate-800 my-2"></div>
+      <button onclick="cerrarMenuMovil(); openScannerModal()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="qr-code" class="w-4 h-4"></i> Escanear etiqueta QR</button>
+      <button onclick="cerrarMenuMovil(); openVoiceModal()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="mic" class="w-4 h-4"></i> Nota de voz</button>
+      <button onclick="cerrarMenuMovil(); exportDataJSON()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="download" class="w-4 h-4"></i> Descargar respaldo</button>
+      <button onclick="cerrarMenuMovil(); document.getElementById('import-backup-input').click()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="upload" class="w-4 h-4"></i> Importar respaldo</button>
+      <button onclick="cerrarMenuMovil(); lockSessionWithPin()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-amber-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="lock" class="w-4 h-4"></i> Bloquear con PIN</button>
+    </div>
+  </div>
 
   <!-- MODAL 1: FICHA DE TRAZABILIDAD & ACCIÓN RÁPIDA DE LOTE -->
   <div id="modal-lote-detail" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -1427,6 +1647,8 @@
 
   <!-- Motor de clima y riego (Open-Meteo) -->
   <script src="riego.js"></script>
+  <script src="cuidados.js"></script>
+  <script src="plantas-db.js"></script>
 
   <!-- ===================================================================== -->
   <!-- LÓGICA DE APLICACIÓN (PERSISTENCIA, TRAZABILIDAD, VOZ, QR, STOCK)     -->
@@ -1698,6 +1920,9 @@
       st.productos = Array.isArray(st.productos) ? st.productos : [];
       st.trazabilidad = Array.isArray(st.trazabilidad) ? st.trazabilidad : [];
       st.config = (st.config && typeof st.config === 'object') ? st.config : {};
+      st.recordatorios = (Array.isArray(st.recordatorios) ? st.recordatorios : []).filter(r => r && r.id && r.proximo && r.titulo);
+      st.recordatorios.forEach(r => { if (!r.hora) r.hora = '09:00'; if (r.activo === undefined) r.activo = true; if (!r.tipo) r.tipo = 'otro'; });
+      st.diagnosticos = Array.isArray(st.diagnosticos) ? st.diagnosticos : [];
       st.salas.forEach(sala => {
         if (!sala.tipoEspacio) sala.tipoEspacio = 'interior';
         if (!sala.historialEnv) sala.historialEnv = { labels: [], temp: [], humedad: [], vpd: [] };
@@ -1864,14 +2089,18 @@
 
     // ==================== NAVEGACIÓN ====================
     function switchTab(tabName) {
-      const views = ['dashboard', 'cultivos', 'trazabilidad', 'stock', 'riego', 'asistente'];
+      const views = ['dashboard', 'cultivos', 'trazabilidad', 'stock', 'riego', 'asistente', 'cuidados', 'diagnostico', 'identificar', 'guia'];
       const titles = {
         dashboard: 'Panel Operativo',
         cultivos: 'Salas y Lotes Multiespecie',
         trazabilidad: 'Bitácora & Trazabilidad',
         stock: 'Stock de Productos e Insumos',
         riego: 'Clima & Riego Exterior',
-        asistente: 'Asistente IA Agronómico & Operativo'
+        asistente: 'Asistente IA Agronómico & Operativo',
+        cuidados: 'Recordatorios y Calendario',
+        diagnostico: 'Diagnóstico de Plantas',
+        identificar: 'Identificar Plantas',
+        guia: 'Guía de Cuidados'
       };
 
       views.forEach(v => {
@@ -1893,12 +2122,19 @@
 
       document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
         const isActive = btn.dataset.nav === tabName;
-        btn.className = `nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium py-1 px-1.5 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`;
+        btn.className = `nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium py-1 px-1.5 flex-1 min-w-0 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`;
       });
 
       if (tabName === 'dashboard') updateEnvChart();
       if (tabName === 'asistente') renderAiChat();
       if (tabName === 'riego') { renderRiego(); refreshWeather(false); }
+      if (tabName === 'cuidados' && window.renderCuidados) { renderCuidados(); }
+      if (tabName === 'diagnostico' && window.renderDiagnostico) renderDiagnostico();
+      if (tabName === 'identificar' && window.renderIdentificar) renderIdentificar();
+      if (tabName === 'guia' && window.renderGuia) renderGuia();
+      if (tabName === 'cultivos' && window.renderCultivosModo) renderCultivosModo();
+      lucide.createIcons();
+      window.scrollTo({ top: 0 });
     }
 
     // ==================== RENDERIZADO DASHBOARD ====================
@@ -3549,6 +3785,10 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
       renderTrazabilidad();
       renderStock();
       renderRiego();
+      if (window.renderCuidados) renderCuidados();
+      if (window.renderCultivosModo) renderCultivosModo();
+      if (window.renderDiagnostico && !document.getElementById('view-diagnostico').classList.contains('hidden')) renderDiagnostico();
+      if (window.renderIdentificar && !document.getElementById('view-identificar').classList.contains('hidden')) renderIdentificar();
       renderAiChat();
       lucide.createIcons();
     }
@@ -3775,8 +4015,8 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
       return true;
     }
 
-    async function showLocalNotification(title, body, tag) {
-      const opts = { body, tag, icon: 'icons/icon.svg', badge: 'icons/icon.svg', renotify: true, data: { url: './#riego' } };
+    async function showLocalNotification(title, body, tag, url = './#riego') {
+      const opts = { body, tag, icon: 'icons/icon.svg', badge: 'icons/icon.svg', renotify: true, data: { url } };
       try {
         const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
         if (reg) { await reg.showNotification(title, opts); return; }
@@ -3811,6 +4051,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
         if (notificationsActive()) await showLocalNotification(titulo, cuerpo, 'riego-' + r.loteId);
         if (activeOperator && document.visibilityState === 'visible') showToast(`${titulo}. ${r.recomendacion}`, r.nivel === 'alta' ? 'danger' : 'warning');
       }
+      if (window.checkCuidadosAlerts) checkCuidadosAlerts();
     }
 
     // Copia de datos para que el service worker pueda revisar el riego con la app cerrada.
@@ -3845,7 +4086,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
         setAppTheme('light');
         lucide.createIcons();
       }
-      if (activeOperator && location.hash === '#riego') switchTab('riego');
+      { const h = location.hash.replace('#', ''); if (activeOperator && ['riego', 'cuidados', 'diagnostico', 'identificar', 'guia'].includes(h)) switchTab(h); }
 
       // Clima y alertas de riego: al abrir, cada 10 min y al volver a la app
       syncStateToServiceWorker();
@@ -3857,5 +4098,6 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
       if (localStorage.getItem(NOTIF_ON_KEY) === '1') registerPeriodicRiegoCheck();
     };
   </script>
+  <script src="cuidados-ui.js"></script>
 </body>
 </html>

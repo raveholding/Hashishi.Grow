@@ -6,6 +6,17 @@ Es una app web de un solo archivo (`index.html`), sin build, que se puede instal
 
 ## Funciones
 
+**Cuidado de plantas (nuevo)**
+
+- **Recordatorios y calendario** (semana de lunes a domingo): tareas únicas o que se repiten (riego, nutrición, poda, trasplante, medir pH/EC, tratamientos...). Marcar como hecho las reprograma y deja registro en la bitácora del lote. Se pueden posponer, editar y deshacer.
+- **Sugerencias inteligentes** según el clima del lugar (helada, calor extremo, lluvia fuerte en floración, humedad alta), la etapa del lote y lo que registraste en la bitácora. Vos decidís cuáles agregar.
+- **Avisos** con la app abierta o instalada, y en segundo plano en Chrome/Android (ver "Notificaciones"). **Exportación .ics** para llevar los recordatorios a Google Calendar, Apple Calendar u Outlook con sus propias alarmas.
+- **Identificar plantas por foto** y **diagnosticar por foto** con Gemini (visión): nombre, confianza, cuidados, problemas probables, tratamiento paso a paso y plan de recordatorios en un toque. Requiere tu clave de Gemini; sin ella queda la guía de síntomas.
+- **Guía de cuidados** sin conexión (catálogo de plantas con luz, riego, sustrato, temperatura, fertilización, problemas y consejos) y **guía de síntomas** sin conexión.
+- **Mis plantas** con vistas *Plantas* y *Sitios*. En el celular: barra inferior con Tareas, Diagnóstico, Identificar, Guía y Mis plantas, y un menú lateral con el resto de las secciones.
+
+**Gestión del cultivo**
+
 - **Acceso del equipo con PIN** (PIN inicial: `4200`, se cambia desde *Config. PIN*).
 - **App en limpio**: arranca sin datos; todo se carga desde la app.
 - **Agregar, editar y eliminar** salas, lotes, productos y registros de bitácora.
@@ -44,7 +55,11 @@ Con la evapotranspiración (ET0) y la lluvia de Open-Meteo, la app estima cuánt
 
 Es una estimación: tocar la tierra sigue siendo la mejor medición.
 
-**Notificaciones:** tocá *Activar notificaciones* en Clima & Riego. Se revisa cada 10 minutos con la app abierta o en segundo plano, y avisa al pasar a "pronto" o "urgente" (sin repetir el mismo aviso por 6 h). Con la app **cerrada**, solo funciona en Chrome/Android con la app instalada y la sincronización periódica habilitada por el navegador; en iPhone hay que instalarla (Agregar a inicio). Para avisos garantizados con la app cerrada hace falta un servidor de notificaciones push.
+**Notificaciones de recordatorios:** usan el mismo permiso y se revisan cada 5 minutos con la app abierta; con la app cerrada dependen de lo que permita el navegador (igual que el riego). Para alarmas garantizadas, exportá a tu calendario.
+
+**Privacidad de las fotos:** al identificar o diagnosticar, la foto (reducida) se envía a la API de Gemini con tu clave. En tu dispositivo solo queda una miniatura en el historial.
+
+**Notificaciones de riego:** tocá *Activar notificaciones* en Clima & Riego. Se revisa cada 10 minutos con la app abierta o en segundo plano, y avisa al pasar a "pronto" o "urgente" (sin repetir el mismo aviso por 6 h). Con la app **cerrada**, solo funciona en Chrome/Android con la app instalada y la sincronización periódica habilitada por el navegador; en iPhone hay que instalarla (Agregar a inicio). Para avisos garantizados con la app cerrada hace falta un servidor de notificaciones push.
 
 ## Datos
 
@@ -54,6 +69,9 @@ Todo se guarda en el `localStorage` del navegador de cada dispositivo: no hay se
 
 ```
 index.html             App completa (HTML + Tailwind CDN + JS)
+cuidados.js            Motor de recordatorios, calendario, sugerencias, .ics y prompts de IA
+cuidados-ui.js         Pantallas de Cuidados, Diagnóstico, Identificar y Guía
+plantas-db.js          Catálogo local de plantas
 manifest.webmanifest   Datos de la app instalable
 riego.js               Motor de clima (Open-Meteo) y cálculo de riego
 sw.js                  Service worker (instalación, modo offline y alertas en segundo plano)

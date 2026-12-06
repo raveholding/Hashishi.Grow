@@ -1,17 +1,20 @@
 // Service worker de Hashishi Grow: instalación, modo offline y alertas de riego.
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'hashishi-grow-v3';
+const CACHE_VERSION = 'hashishi-grow-v4';
 const DATA_CACHE = 'hashishi-data'; // copia de los datos para revisar el riego en segundo plano
 const APP_SHELL = [
   './',
   './index.html',
   './riego.js',
+  './cuidados.js',
+  './cuidados-ui.js',
+  './plantas-db.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-maskable.svg'
 ];
 
-importScripts('./riego.js');
+importScripts('./riego.js', './cuidados.js');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -42,7 +45,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/__hashishi-state.json')) return;
 
   // Página y motor de riego: primero red (para recibir actualizaciones), si falla, caché.
-  if (request.mode === 'navigate' || url.pathname.endsWith('/riego.js')) {
+  if (request.mode === 'navigate' || url.pathname.endsWith('/riego.js') || url.pathname.endsWith('/cuidados.js') || url.pathname.endsWith('/cuidados-ui.js') || url.pathname.endsWith('/plantas-db.js')) {
     const cacheKey = request.mode === 'navigate' ? './index.html' : request;
     event.respondWith(
       fetch(request)
@@ -86,6 +89,19 @@ async function revisarRiegoEnSegundoPlano() {
   if (!res) return;
   const { state, notifOn } = await res.json();
   if (!notifOn || !state) return;
+
+  // Recordatorios de cuidado vencidos
+  try {
+    const CU = self.HashishiCuidados;
+    const logCuRes = await cache.match('./__hashishi-cuidados-log.json');
+    const logCu = logCuRes ? await logCuRes.json() : {};
+    const { nuevos, registro: regCu } = CU.recordatoriosPorNotificar(state, logCu);
+    await cache.put('./__hashishi-cuidados-log.json', new Response(JSON.stringify(regCu), { headers: { 'Content-Type': 'application/json' } }));
+    for (const r of nuevos) {
+      const { titulo, cuerpo } = CU.textoRecordatorio(r, state);
+      await self.registration.showNotification(titulo, { body: cuerpo, tag: 'cuidado-' + r.id, icon: 'icons/icon.svg', badge: 'icons/icon.svg', renotify: true, data: { url: './#cuidados' } });
+    }
+  } catch (e) { /* seguimos con el riego */ }
 
   const weatherByKey = {};
   for (const sala of state.salas || []) {
