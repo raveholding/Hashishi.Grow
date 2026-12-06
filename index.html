@@ -395,6 +395,16 @@
           <span>Stock & Insumos</span>
           <span id="badge-stock-alert" class="hidden ml-auto text-xs font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">!</span>
         </button>
+        <button onclick="switchTab('riego')" data-nav="riego" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="cloud-sun-rain" class="w-4 h-4"></i>
+          <span>Clima & Riego</span>
+          <span id="badge-riego-alert" class="hidden ml-auto text-xs font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 rounded-full">!</span>
+        </button>
+        <button onclick="switchTab('asistente')" data-nav="asistente" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+          <span>Asistente IA</span>
+        </button>
+      </nav>
       <!-- Footer Sidebar: Estado Offline-First, Bloqueo PIN & Export -->
       <div class="p-4 border-t border-slate-800/80 space-y-2.5">
         <div class="flex items-center justify-between text-xs bg-slate-900/90 px-3 py-2 rounded-lg border border-slate-800">
@@ -408,13 +418,17 @@
           <button onclick="exportDataJSON()" class="flex items-center justify-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 px-2 rounded-lg border border-slate-700 transition cursor-pointer" title="Descargar respaldo completo">
             <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup
           </button>
-          <button onclick="confirmResetDemo()" class="flex items-center justify-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 px-2 rounded-lg border border-slate-700 transition cursor-pointer" title="Restaurar datos de demostración">
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Demo
+          <button onclick="document.getElementById('import-backup-input').click()" class="flex items-center justify-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 px-2 rounded-lg border border-slate-700 transition cursor-pointer" title="Restaurar un respaldo JSON">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar
           </button>
           <button onclick="lockSessionWithPin()" class="flex items-center justify-center gap-1 text-xs bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 py-2 px-2 rounded-lg border border-amber-500/30 transition cursor-pointer" title="Bloquear pantalla con PIN">
             <i data-lucide="lock" class="w-3.5 h-3.5"></i> Salir
           </button>
         </div>
+        <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-1 text-[11px] text-rose-300/80 hover:text-rose-300 py-1.5 rounded-lg hover:bg-rose-500/10 transition cursor-pointer" title="Borrar todos los datos (se puede deshacer)">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar todos los datos
+        </button>
+        <input type="file" id="import-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event)" />
       </div>
     </aside>
 
@@ -439,6 +453,14 @@
 
         <!-- Botones superiores rápidos -->
         <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center rounded-xl border border-slate-700 overflow-hidden">
+            <button id="btn-undo" onclick="undoLast()" disabled class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Deshacer (Ctrl+Z)">
+              <i data-lucide="undo-2" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-redo" onclick="redoLast()" disabled class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border-l border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer" title="Rehacer (Ctrl+Y)">
+              <i data-lucide="redo-2" class="w-4 h-4"></i>
+            </button>
+          </div>
           <button onclick="openNewLoteModal()" class="flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span class="hidden sm:inline">Nuevo Cultivo / Lote</span>
@@ -515,6 +537,12 @@
               </div>
             </div>
           </div>
+
+          <!-- Bienvenida / primeros pasos (solo si no hay datos) -->
+          <div id="dashboard-onboarding" class="hidden bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-5 space-y-3"></div>
+
+          <!-- Resumen de riego exterior -->
+          <div id="dashboard-riego" class="hidden"></div>
 
           <!-- Banner Acciones Rápidas de Campo -->
           <div class="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/25 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -612,6 +640,7 @@
                   <option value="Nota de Voz IA">Nota de Voz IA</option>
                   <option value="Poda / Manejo">Poda / Manejo</option>
                   <option value="Control Fitosanitario">Control Fitosanitario</option>
+                  <option value="Cambio de Etapa">Cambio de Etapa</option>
                   <option value="Cosecha / Pesaje">Cosecha / Pesaje</option>
                   <option value="Creación de Lote">Creación de Lote</option>
                 </select>
@@ -659,6 +688,39 @@
                 <tbody id="stock-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: CLIMA & RIEGO EXTERIOR ==================== -->
+        <section id="view-riego" class="hidden space-y-6">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <i data-lucide="cloud-sun-rain" class="w-5 h-5 text-sky-400"></i> Clima y riego de exterior
+              </h2>
+              <p class="text-xs text-slate-400">Datos de Open-Meteo (gratis). Se calcula cuánta agua consumió cada lote desde el último riego según evapotranspiración, lluvia y etapa.</p>
+              <p id="riego-updated-label" class="text-[11px] font-mono text-slate-500 mt-1"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="refreshWeather(true)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Actualizar clima
+              </button>
+              <button id="btn-notif-enable" onclick="enableNotifications()" class="text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> <span id="notif-enable-label">Activar notificaciones</span>
+              </button>
+              <button onclick="testNotification()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="bell" class="w-3.5 h-3.5"></i> Probar notificación
+              </button>
+            </div>
+          </div>
+
+          <div id="riego-content" class="space-y-6"></div>
+
+          <div class="text-[11px] text-slate-500 leading-relaxed bg-slate-900/50 border border-slate-800 rounded-xl p-3">
+            <b class="text-slate-400">Cómo se calcula:</b> consumo = evapotranspiración (ET0) × coeficiente de la etapa × superficie de la planta, menos la lluvia captada desde el último riego registrado.
+            Urgente = consumió 75% o más del agua disponible (o 45% con calor extremo); Pronto = 45–75%; Sin urgencia = menos de 45%.
+            Si se espera lluvia suficiente se baja un nivel. Es una estimación: tocar la tierra sigue siendo la mejor medición.
+            Las alertas se revisan cada 30 min con la app abierta o en segundo plano; con la app cerrada solo si está instalada y el navegador permite la sincronización periódica.
           </div>
         </section>
 
@@ -755,16 +817,21 @@
       <i data-lucide="layers" class="w-5 h-5"></i>
       <span>Salas</span>
     </button>
+    <button onclick="switchTab('riego')" data-nav="riego" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
+      <i data-lucide="cloud-sun-rain" class="w-5 h-5"></i>
+      <span>Riego</span>
+      <span id="badge-riego-mobile" class="hidden absolute top-0 right-1 w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+    </button>
     <button onclick="openScannerModal()" class="flex items-center justify-center w-12 h-12 -mt-5 rounded-2xl bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/30 border-4 border-slate-950">
       <i data-lucide="qr-code" class="w-5 h-5 stroke-[2.5]"></i>
+    </button>
+    <button onclick="switchTab('trazabilidad')" data-nav="trazabilidad" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
+      <i data-lucide="git-commit-horizontal" class="w-5 h-5"></i>
+      <span>Bitácora</span>
     </button>
     <button onclick="switchTab('stock')" data-nav="stock" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
       <i data-lucide="package" class="w-5 h-5"></i>
       <span>Stock</span>
-    </button>
-    <button onclick="switchTab('asistente')" data-nav="asistente" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium py-1 px-2">
-      <i data-lucide="bot" class="w-5 h-5"></i>
-      <span>Asistente</span>
     </button>
   </nav>
 
@@ -787,6 +854,12 @@
           <p id="detail-lote-meta" class="text-xs text-slate-400 mt-0.5">Sala • Sistema • Origen</p>
         </div>
         <div class="flex items-center gap-2">
+          <button id="btn-detail-edit" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Editar lote">
+            <i data-lucide="pencil" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-detail-delete" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar lote">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
           <button id="btn-detail-qr" class="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl transition cursor-pointer">
             <i data-lucide="qr-code" class="w-4 h-4 text-emerald-400"></i>
             <span class="hidden sm:inline">Etiqueta QR</span>
@@ -801,6 +874,7 @@
       <div class="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1">
         <!-- Métricas del Lote -->
         <div id="detail-lote-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        <div id="detail-lote-riego"></div>
 
         <!-- Registrar Nueva Acción en el Lote (Con Descuento de Stock) -->
         <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-4">
@@ -1074,13 +1148,14 @@
   <div id="modal-new-lote" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Alta de Nuevo Lote / Cultivo</h3>
+        <h3 id="lote-modal-title" class="text-base font-bold text-white">Alta de Nuevo Lote / Cultivo</h3>
         <button onclick="closeModal('modal-new-lote')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <form onsubmit="createNewLote(event)" class="space-y-3.5">
+      <form id="form-lote" onsubmit="createNewLote(event)" class="space-y-3.5 max-h-[75vh] overflow-y-auto pr-1">
+        <input type="hidden" id="edit-lote-id" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Sala / Espacio Destino</label>
@@ -1109,6 +1184,7 @@
               <option value="Sustrato / Living Soil">Sustrato / Living Soil</option>
               <option value="Hidroponía DWC/NFT">Hidroponía DWC/NFT</option>
               <option value="Fibra de Coco">Fibra de Coco</option>
+              <option value="Tierra (exterior)">Tierra (exterior)</option>
               <option value="Bloques Micelio">Bloques Micelio</option>
             </select>
           </div>
@@ -1125,6 +1201,7 @@
               <option value="Germinación / Enraizado">Germinación</option>
               <option value="Vegetativo" selected>Vegetativo</option>
               <option value="Floración / Fructificación">Floración</option>
+              <option value="Cosecha / Curado">Cosecha / Curado</option>
             </select>
           </div>
           <div>
@@ -1133,9 +1210,28 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Fecha de inicio</label>
+            <input type="date" id="new-lote-fecha" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Dónde está plantado</label>
+            <select id="new-lote-contenedor" onchange="toggleLoteContenedorFields()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
+              <option value="maceta">Maceta</option>
+              <option value="suelo">Suelo directo</option>
+            </select>
+          </div>
+          <div id="field-maceta-litros">
+            <label class="block text-[11px] text-slate-400 mb-1">Maceta (litros)</label>
+            <input type="number" id="new-lote-maceta" min="1" step="1" value="20" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+          </div>
+          <p class="sm:col-span-3 text-[10px] text-slate-500">Se usa para calcular cuánta agua necesita en exterior.</p>
+        </div>
+
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('modal-new-lote')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
-          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Crear Lote y Generar QR</button>
+          <button id="lote-modal-submit" type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Crear Lote y Generar QR</button>
         </div>
       </form>
     </div>
@@ -1145,12 +1241,24 @@
   <div id="modal-new-sala" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Crear Nueva Sala / Espacio</h3>
+        <h3 id="sala-modal-title" class="text-base font-bold text-white">Crear Nueva Sala / Espacio</h3>
         <button onclick="closeModal('modal-new-sala')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <form onsubmit="createNewSala(event)" class="space-y-3.5">
+      <form id="form-sala" onsubmit="createNewSala(event)" class="space-y-3.5 max-h-[75vh] overflow-y-auto pr-1">
+        <input type="hidden" id="edit-sala-id" />
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Tipo de espacio</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white cursor-pointer has-[:checked]:border-sky-500 has-[:checked]:bg-sky-500/10">
+              <input type="radio" name="sala-tipo" value="exterior" checked onchange="toggleSalaTipoFields()" class="accent-sky-500" /> <i data-lucide="sun" class="w-4 h-4 text-amber-400"></i> Exterior
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10">
+              <input type="radio" name="sala-tipo" value="interior" onchange="toggleSalaTipoFields()" class="accent-emerald-500" /> <i data-lucide="lamp" class="w-4 h-4 text-emerald-400"></i> Interior
+            </label>
+          </div>
+        </div>
         <div>
           <label class="block text-[11px] text-slate-400 mb-1">Nombre de Sala / Invernadero</label>
           <input type="text" id="new-sala-nombre" required placeholder="Ej: Sala Flora Indoor 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
@@ -1158,16 +1266,38 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Ambiente / Tipo</label>
-            <input type="text" id="new-sala-ambiente" required placeholder="Indoor LED 600W" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            <input type="text" id="new-sala-ambiente" placeholder="Patio / Indoor LED 600W" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Fotoperíodo</label>
-            <input type="text" id="new-sala-luz" required placeholder="12/12 hs" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono" />
+            <input type="text" id="new-sala-luz" placeholder="Solar / 12/12 hs" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono" />
+          </div>
+        </div>
+
+        <!-- Ubicación (exterior) -->
+        <div id="sala-fields-exterior" class="bg-slate-950/60 border border-sky-500/25 rounded-xl p-3 space-y-2">
+          <label class="block text-[11px] text-sky-300 font-medium">Ubicación para el clima</label>
+          <div class="flex gap-2">
+            <input type="text" id="sala-ubic-buscar" placeholder="Ciudad o localidad (ej: Salta)" onkeydown="if(event.key==='Enter'){event.preventDefault();searchSalaLocation();}" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            <button type="button" onclick="searchSalaLocation()" class="px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Buscar"><i data-lucide="search" class="w-4 h-4"></i></button>
+            <button type="button" onclick="useMyLocationForSala()" class="px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 cursor-pointer" title="Usar mi ubicación actual"><i data-lucide="locate-fixed" class="w-4 h-4"></i></button>
+          </div>
+          <div id="sala-ubic-resultados" class="space-y-1"></div>
+          <input type="hidden" id="sala-lat" /><input type="hidden" id="sala-lon" /><input type="hidden" id="sala-ubic-nombre" />
+          <p id="sala-ubic-actual" class="text-[11px] font-mono text-slate-400">Sin ubicación elegida</p>
+        </div>
+
+        <!-- Lectura manual (interior) -->
+        <div id="sala-fields-interior" class="hidden bg-slate-950/60 border border-emerald-500/25 rounded-xl p-3 space-y-2">
+          <label class="block text-[11px] text-emerald-300 font-medium">Lectura actual (opcional, se suma al gráfico)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" step="0.1" id="sala-lectura-temp" placeholder="Temp °C" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono" />
+            <input type="number" step="1" id="sala-lectura-hr" placeholder="Humedad %" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('modal-new-sala')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Guardar Sala</button>
+          <button id="sala-modal-submit" type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Guardar Sala</button>
         </div>
       </form>
     </div>
@@ -1177,16 +1307,17 @@
   <div id="modal-new-product" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Alta de Insumo / Producto</h3>
+        <h3 id="product-modal-title" class="text-base font-bold text-white">Alta de Insumo / Producto</h3>
         <button onclick="closeModal('modal-new-product')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <form onsubmit="createNewProduct(event)" class="space-y-3.5">
+      <form id="form-product" onsubmit="createNewProduct(event)" class="space-y-3.5">
+        <input type="hidden" id="edit-product-id" />
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">SKU / Código Barras</label>
-            <input type="text" id="prod-sku" required placeholder="NUT-009" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+            <input type="text" id="prod-sku" placeholder="NUT-009" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Categoría</label>
@@ -1206,13 +1337,13 @@
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Marca / Laboratorio</label>
-            <input type="text" id="prod-marca" required placeholder="Ej: Top Crop" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+            <input type="text" id="prod-marca" placeholder="Ej: Top Crop" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
           </div>
         </div>
         <div class="grid grid-cols-4 gap-2">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Stock Ini.</label>
-            <input type="number" step="0.1" id="prod-stock" required value="1000" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
+            <input type="number" step="0.1" min="0" id="prod-stock" required value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Unidad</label>
@@ -1226,26 +1357,71 @@
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Mínimo</label>
-            <input type="number" step="0.1" id="prod-min" required value="250" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
+            <input type="number" step="0.1" min="0" id="prod-min" required value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Costo ($)</label>
-            <input type="number" step="0.01" id="prod-costo" required value="18.5" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
+            <input type="number" step="0.01" min="0" id="prod-costo" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('modal-new-product')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Guardar en Inventario</button>
+          <button id="product-modal-submit" type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Guardar en Inventario</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- MODAL 8: EDITAR REGISTRO DE BITÁCORA -->
+  <div id="modal-edit-log" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Editar registro</h3>
+        <button onclick="closeModal('modal-edit-log')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form onsubmit="saveEditedLog(event)" class="space-y-3.5">
+        <input type="hidden" id="edit-log-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Fecha y hora</label>
+            <input type="datetime-local" id="edit-log-fecha" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Tipo</label>
+            <select id="edit-log-tipo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="Riego / Nutrición">Riego / Nutrición</option>
+              <option value="Nota de Voz IA">Nota de Voz IA</option>
+              <option value="Poda / Manejo">Poda / Manejo</option>
+              <option value="Control Fitosanitario">Control Fitosanitario</option>
+              <option value="Cambio de Etapa">Cambio de Etapa</option>
+              <option value="Cosecha / Pesaje">Cosecha / Pesaje</option>
+              <option value="Creación de Lote">Creación de Lote</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Detalle</label>
+          <textarea id="edit-log-detalle" rows="3" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"></textarea>
+        </div>
+        <p id="edit-log-insumo-note" class="text-[11px] text-slate-500"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-edit-log')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Motor de clima y riego (Open-Meteo) -->
+  <script src="riego.js"></script>
+
   <!-- ===================================================================== -->
   <!-- LÓGICA DE APLICACIÓN (PERSISTENCIA, TRAZABILIDAD, VOZ, QR, STOCK)     -->
   <!-- ===================================================================== -->
   <script>
-    const STORAGE_KEY = 'hashishi_grow_v1_state';
+    const STORAGE_KEY = 'hashishi_grow_v2_state'; // v2: app en limpio (sin datos de demo)
     const PIN_STORAGE_KEY = 'hashishi_grow_pin_code';
     const SESSION_STORAGE_KEY = 'hashishi_grow_session_operator';
     const DEFAULT_PIN = '4200';
@@ -1312,272 +1488,46 @@
       });
     }
 
-    // Datos iniciales realistas multiespecie
+    // App en limpio: sin datos de ejemplo. Los datos se cargan desde la app.
     const DEFAULT_STATE = {
-      salas: [
-        {
-          id: 'SALA-01',
-          nombre: 'Sala Flora Indoor 1',
-          ambiente: 'Indoor LED Full Spectrum 720W',
-          fotoperiodo: '12/12 hs',
-          temp: 24.6,
-          humedad: 52,
-          vpd: 1.48,
-          historialEnv: {
-            labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
-            temp: [22.4, 23.8, 24.9, 25.4, 25.1, 24.6, 23.2],
-            humedad: [58, 55, 51, 49, 50, 52, 56],
-            vpd: [1.14, 1.32, 1.54, 1.65, 1.59, 1.48, 1.25]
-          }
-        },
-        {
-          id: 'SALA-02',
-          nombre: 'Sala Vegetativo & Madres',
-          ambiente: 'Indoor LED 400W + CO2',
-          fotoperiodo: '18/6 hs',
-          temp: 25.8,
-          humedad: 66,
-          vpd: 1.12,
-          historialEnv: {
-            labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
-            temp: [24.5, 25.2, 26.0, 26.4, 26.1, 25.8, 25.0],
-            humedad: [68, 67, 65, 64, 65, 66, 67],
-            vpd: [0.98, 1.06, 1.18, 1.24, 1.19, 1.12, 1.04]
-          }
-        },
-        {
-          id: 'SALA-03',
-          nombre: 'Invernadero Hidroponía NFT',
-          ambiente: 'Invernadero Automatizado',
-          fotoperiodo: 'Solar + Apoyo',
-          temp: 22.1,
-          humedad: 64,
-          vpd: 0.96,
-          historialEnv: {
-            labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
-            temp: [19.2, 21.0, 23.4, 24.2, 23.1, 22.1, 20.4],
-            humedad: [72, 68, 60, 58, 61, 64, 69],
-            vpd: [0.62, 0.80, 1.15, 1.27, 1.10, 0.96, 0.74]
-          }
-        },
-        {
-          id: 'SALA-04',
-          nombre: 'Módulo Hongos Gourmet',
-          ambiente: 'Cámara Climatizada Ultrasónica',
-          fotoperiodo: '12/12 Difusa',
-          temp: 19.5,
-          humedad: 88,
-          vpd: 0.27,
-          historialEnv: {
-            labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
-            temp: [19.0, 19.2, 19.6, 19.8, 19.6, 19.5, 19.2],
-            humedad: [89, 88, 87, 87, 88, 88, 89],
-            vpd: [0.24, 0.26, 0.29, 0.30, 0.28, 0.27, 0.25]
-          }
-        }
-      ],
-      lotes: [
-        {
-          id: 'LOT-2026-001',
-          salaId: 'SALA-01',
-          nombre: 'Gorilla Glue #4',
-          tipo: 'Cannabis Fotoperiódico',
-          sistema: 'Sustrato / Living Soil',
-          etapa: 'Floración / Fructificación',
-          cantidad: 16,
-          origen: 'Esqueje Madre M-01',
-          fechaInicio: '2026-10-12',
-          ultimoPh: 6.2,
-          ultimoEc: 1.6,
-          pesoHumedo: 0,
-          pesoSeco: 0
-        },
-        {
-          id: 'LOT-2026-002',
-          salaId: 'SALA-01',
-          nombre: 'Tropicanna Poison F1',
-          tipo: 'Cannabis Fotoperiódico',
-          sistema: 'Fibra de Coco',
-          etapa: 'Floración / Fructificación',
-          cantidad: 12,
-          origen: 'Semilla Sweet Seeds',
-          fechaInicio: '2026-10-18',
-          ultimoPh: 5.9,
-          ultimoEc: 1.8,
-          pesoHumedo: 0,
-          pesoSeco: 0
-        },
-        {
-          id: 'LOT-2026-003',
-          salaId: 'SALA-02',
-          nombre: 'Amnesia Haze (Madres & Clones)',
-          tipo: 'Cannabis Fotoperiódico',
-          sistema: 'Sustrato / Living Soil',
-          etapa: 'Vegetativo',
-          cantidad: 24,
-          origen: 'Selección Fenotipo #3',
-          fechaInicio: '2026-11-05',
-          ultimoPh: 6.3,
-          ultimoEc: 1.1,
-          pesoHumedo: 0,
-          pesoSeco: 0
-        },
-        {
-          id: 'LOT-2026-004',
-          salaId: 'SALA-03',
-          nombre: 'Lechuga Mantecosa & Albahaca Genovesa',
-          tipo: 'Hidroponía Hortalizas',
-          sistema: 'Hidroponía DWC/NFT',
-          etapa: 'Vegetativo',
-          cantidad: 120,
-          origen: 'Plantín Certificado',
-          fechaInicio: '2026-11-20',
-          ultimoPh: 5.8,
-          ultimoEc: 1.3,
-          pesoHumedo: 0,
-          pesoSeco: 0
-        },
-        {
-          id: 'LOT-2026-005',
-          salaId: 'SALA-04',
-          nombre: 'Melena de León (Hericium erinaceus)',
-          tipo: 'Hongos Gourmet',
-          sistema: 'Bloques Micelio',
-          etapa: 'Floración / Fructificación',
-          cantidad: 45,
-          origen: 'Inóculo Grano Cepa HL-04',
-          fechaInicio: '2026-11-24',
-          ultimoPh: null,
-          ultimoEc: null,
-          pesoHumedo: 4800,
-          pesoSeco: 520
-        }
-      ],
-      productos: [
-        {
-          id: 'PROD-01',
-          sku: '779001001',
-          nombre: 'Bio-Bloom Floración Orgánica',
-          marca: 'BioBizz',
-          categoria: 'Nutrientes / Fertilizantes',
-          stock: 1850,
-          unidad: 'ml',
-          minimo: 500,
-          costo: 0.032
-        },
-        {
-          id: 'PROD-02',
-          sku: '779001002',
-          nombre: 'CalMag Pro Quelatado',
-          marca: 'Advanced Nutrients',
-          categoria: 'Nutrientes / Fertilizantes',
-          stock: 220,
-          unidad: 'ml',
-          minimo: 300,
-          costo: 0.045
-        },
-        {
-          id: 'PROD-03',
-          sku: '779001003',
-          nombre: 'Solución Hidropónica A+B',
-          marca: 'TerraHydro',
-          categoria: 'Nutrientes / Fertilizantes',
-          stock: 14.5,
-          unidad: 'L',
-          minimo: 5,
-          costo: 18.0
-        },
-        {
-          id: 'PROD-04',
-          sku: '779001004',
-          nombre: 'Jabón Potásico + Aceite Neem',
-          marca: 'EcoShield',
-          categoria: 'Control Biológico / Plagas',
-          stock: 850,
-          unidad: 'ml',
-          minimo: 250,
-          costo: 0.025
-        },
-        {
-          id: 'PROD-05',
-          sku: '779001005',
-          nombre: 'Sustrato Living Soil Premium',
-          marca: 'GrowMix Pro',
-          categoria: 'Sustratos',
-          stock: 160,
-          unidad: 'L',
-          minimo: 80,
-          costo: 0.85
-        },
-        {
-          id: 'PROD-06',
-          sku: '779001006',
-          nombre: 'Melena de León Deshidratada (Lote Curado)',
-          marca: 'Producción Propia',
-          categoria: 'Cosecha / Producto Terminado',
-          stock: 520,
-          unidad: 'g',
-          minimo: 100,
-          costo: 0.15
-        }
-      ],
-      trazabilidad: [
-        {
-          id: 'TRX-1005',
-          fecha: '2026-12-06 11:20',
-          loteId: 'LOT-2026-001',
-          loteNombre: 'Gorilla Glue #4',
-          tipo: 'Riego / Nutrición',
-          detalle: 'Riego 20 L • pH 6.2 • EC 1.6 • Aplicado: 40 ml de Bio-Bloom Floración Orgánica',
-          insumoId: 'PROD-01',
-          insumoNombre: 'Bio-Bloom Floración Orgánica',
-          cantidadInsumo: 40,
-          unidadInsumo: 'ml',
-          origenRegistro: 'Manual'
-        },
-        {
-          id: 'TRX-1004',
-          fecha: '2026-12-06 09:45',
-          loteId: 'LOT-2026-004',
-          loteNombre: 'Lechuga Mantecosa & Albahaca Genovesa',
-          tipo: 'Nota de Voz IA',
-          detalle: 'Reposición tanque NFT 35 L • pH 5.8 • EC 1.3 • Aplicado: 1.5 L de Solución Hidropónica A+B',
-          insumoId: 'PROD-03',
-          insumoNombre: 'Solución Hidropónica A+B',
-          cantidadInsumo: 1.5,
-          unidadInsumo: 'L',
-          origenRegistro: 'Voz IA'
-        },
-        {
-          id: 'TRX-1003',
-          fecha: '2026-12-05 18:10',
-          loteId: 'LOT-2026-005',
-          loteNombre: 'Melena de León (Hericium erinaceus)',
-          tipo: 'Cosecha / Pesaje',
-          detalle: 'Primera oleada cosechada: 4800g húmedo -> 520g seco ingresado a stock',
-          insumoId: null,
-          insumoNombre: null,
-          cantidadInsumo: 0,
-          unidadInsumo: '',
-          origenRegistro: 'QR Campo'
-        },
-        {
-          id: 'TRX-1002',
-          fecha: '2026-12-05 15:30',
-          loteId: 'LOT-2026-003',
-          loteNombre: 'Amnesia Haze (Madres & Clones)',
-          tipo: 'Control Fitosanitario',
-          detalle: 'Aspersión foliar preventiva • Aplicado: 25 ml de Jabón Potásico + Aceite Neem',
-          insumoId: 'PROD-04',
-          insumoNombre: 'Jabón Potásico + Aceite Neem',
-          cantidadInsumo: 25,
-          unidadInsumo: 'ml',
-          origenRegistro: 'Manual'
-        }
-      ]
+      salas: [],
+      lotes: [],
+      productos: [],
+      trazabilidad: [],
+      config: {}
     };
 
+    const WEATHER_CACHE_KEY = 'hashishi_grow_weather_cache';
+    const NOTIF_ON_KEY = 'hashishi_grow_notif_on';
+    const NOTIF_LOG_KEY = 'hashishi_grow_notif_log';
+    const SW_DATA_CACHE = 'hashishi-data';
+    const UNDO_LIMIT = 50;
+
+    let undoStack = [];
+    let redoStack = [];
+    let lastSavedJSON = null;
+    let currentDetailLoteId = null;
+    let weatherByKey = loadWeatherCache();
+    let weatherErrors = {};
+    let weatherLoading = false;
+    let lastWeatherUpdate = null;
+    let riegoResultados = [];
+
+    // Escapa texto para insertarlo en HTML de forma segura.
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fmtNum(v, unit = '') {
+      return (v === null || v === undefined || v === '' || Number.isNaN(v)) ? '—' : `${v}${unit}`;
+    }
+
+    function undoAction() {
+      return { label: 'Deshacer', fn: undoLast };
+    }
+
     let appState = loadState();
+    lastSavedJSON = JSON.stringify(appState);
     let activeSalaFilter = 'ALL';
     let activeStockCatFilter = 'ALL';
     let envChartInstance = null;
@@ -1591,7 +1541,7 @@
     let aiChatHistory = [
       {
         role: 'assistant',
-        text: '¡Hola! Soy tu Copiloto Agronómico de **Hashishi Grow**. Tengo acceso en tiempo real a tus salas, niveles de VPD, lotes activos, stock de insumos y bitácora de trazabilidad.\n\nPodés escribirme o tocar el micrófono para preguntarme cosas como:\n• *"¿Qué productos están bajos de stock?"*\n• *"¿Cómo está el VPD en Sala Flora?"*\n• *"¿Qué pH y EC tiene el lote Gorilla Glue?"*\n• *"¿Cómo corregir carencia de Calcio/Magnesio en coco?"*',
+        text: '¡Hola! Soy tu Copiloto Agronómico de **Hashishi Grow**. Veo en tiempo real tus salas, el clima de tus espacios de exterior, las alertas de riego, tus lotes, el stock y la bitácora.\n\nPodés preguntarme cosas como:\n• *"¿Qué lotes tengo que regar hoy?"*\n• *"¿Qué productos están bajos de stock?"*\n• *"¿Cómo viene el clima para mis plantas de exterior?"*\n• *"¿Cómo corregir carencia de Calcio/Magnesio?"*',
         time: getFormattedNow().split(' ')[1]
       }
     ];
@@ -1730,57 +1680,167 @@
       if (stEl) stEl.textContent = lowStockCount === 0 ? 'Stock al día' : `${lowStockCount} insumo(s) por reponer`;
     }
 
+    function normalizeState(s) {
+      const st = (s && typeof s === 'object') ? s : {};
+      st.salas = Array.isArray(st.salas) ? st.salas : [];
+      st.lotes = Array.isArray(st.lotes) ? st.lotes : [];
+      st.productos = Array.isArray(st.productos) ? st.productos : [];
+      st.trazabilidad = Array.isArray(st.trazabilidad) ? st.trazabilidad : [];
+      st.config = (st.config && typeof st.config === 'object') ? st.config : {};
+      st.salas.forEach(sala => {
+        if (!sala.tipoEspacio) sala.tipoEspacio = 'interior';
+        if (!sala.historialEnv) sala.historialEnv = { labels: [], temp: [], humedad: [], vpd: [] };
+      });
+      st.lotes.forEach(l => {
+        if (!l.contenedor) l.contenedor = 'maceta';
+        if (l.contenedor === 'maceta' && !l.macetaLitros) l.macetaLitros = 20;
+      });
+      return st;
+    }
+
     function loadState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && Array.isArray(parsed.salas) && Array.isArray(parsed.lotes) && Array.isArray(parsed.productos)) {
-            return parsed;
-          }
-        }
+        if (saved) return normalizeState(JSON.parse(saved));
       } catch (e) {
-        console.warn('Error leyendo estado local, usando datos demo:', e);
+        console.warn('Error leyendo estado local, empezando en limpio:', e);
       }
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return normalizeState(JSON.parse(JSON.stringify(DEFAULT_STATE)));
     }
 
-    function saveState() {
+    function persistJSON(json) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        localStorage.setItem(STORAGE_KEY, json);
       } catch (e) {
         console.warn('No se pudo guardar en LocalStorage:', e);
+        showToast('No se pudo guardar: el almacenamiento del navegador está lleno', 'warning');
+      }
+      syncStateToServiceWorker();
+    }
+
+    // Guarda el estado y deja el estado anterior en la pila de "Deshacer".
+    function saveState(label = 'último cambio') {
+      const json = JSON.stringify(appState);
+      if (lastSavedJSON !== null && json !== lastSavedJSON) {
+        undoStack.push({ label, json: lastSavedJSON });
+        if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+        redoStack = [];
+      }
+      lastSavedJSON = json;
+      persistJSON(json);
+      refreshAllUI();
+    }
+
+    function applyStateJSON(json) {
+      appState = normalizeState(JSON.parse(json));
+      lastSavedJSON = json;
+      persistJSON(json);
+      // Cerrar o refrescar la ficha abierta si cambió
+      if (currentDetailLoteId && !document.getElementById('modal-lote-detail').classList.contains('hidden')) {
+        if (appState.lotes.some(l => l.id === currentDetailLoteId)) openLoteDetail(currentDetailLoteId);
+        else closeModal('modal-lote-detail');
       }
       refreshAllUI();
     }
 
-    function confirmResetDemo() {
-      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
-      saveState();
-      showToast('Datos de demostración restaurados correctamente', 'info');
+    function undoLast() {
+      const entry = undoStack.pop();
+      if (!entry) { showToast('No hay cambios para deshacer', 'info'); return; }
+      redoStack.push({ label: entry.label, json: lastSavedJSON });
+      applyStateJSON(entry.json);
+      showToast(`Deshecho: ${entry.label}`, 'info', { label: 'Rehacer', fn: redoLast });
     }
 
-    function showToast(message, type = 'success') {
+    function redoLast() {
+      const entry = redoStack.pop();
+      if (!entry) { showToast('No hay cambios para rehacer', 'info'); return; }
+      undoStack.push({ label: entry.label, json: lastSavedJSON });
+      applyStateJSON(entry.json);
+      showToast(`Rehecho: ${entry.label}`, 'info', undoAction());
+    }
+
+    function updateUndoButtons() {
+      const u = document.getElementById('btn-undo');
+      const r = document.getElementById('btn-redo');
+      if (u) {
+        u.disabled = undoStack.length === 0;
+        u.title = undoStack.length ? `Deshacer: ${undoStack[undoStack.length - 1].label} (Ctrl+Z)` : 'Nada para deshacer';
+      }
+      if (r) {
+        r.disabled = redoStack.length === 0;
+        r.title = redoStack.length ? `Rehacer: ${redoStack[redoStack.length - 1].label} (Ctrl+Y)` : 'Nada para rehacer';
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || e.target.isContentEditable) return;
+      if (!activeOperator) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undoLast(); }
+      else if (mod && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redoLast(); }
+    });
+
+    function clearAllData() {
+      const total = appState.salas.length + appState.lotes.length + appState.productos.length + appState.trazabilidad.length;
+      if (total === 0) { showToast('No hay datos para borrar', 'info'); return; }
+      if (!confirm('¿Borrar todas las salas, lotes, stock y bitácora? Podés deshacerlo mientras no cierres la app. Conviene descargar un Backup antes.')) return;
+      appState = normalizeState(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+      saveState('borrar todos los datos');
+      showToast('Todos los datos fueron borrados', 'warning', undoAction());
+    }
+
+    function importBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data || !Array.isArray(data.salas) || !Array.isArray(data.lotes)) throw new Error('formato');
+          appState = normalizeState(data);
+          saveState('importar respaldo');
+          showToast(`Respaldo importado: ${appState.salas.length} salas, ${appState.lotes.length} lotes`, 'success', undoAction());
+          refreshWeather(false);
+        } catch (err) {
+          showToast('El archivo no es un respaldo válido de Hashishi Grow', 'warning');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+
+
+    function showToast(message, type = 'success', action = null) {
       const container = document.getElementById('toast-container');
       if (!container) return;
 
       const colors = {
         success: 'bg-slate-900 border-emerald-500/50 text-emerald-200',
         warning: 'bg-slate-900 border-amber-500/50 text-amber-200',
-        info: 'bg-slate-900 border-sky-500/50 text-sky-200'
+        info: 'bg-slate-900 border-sky-500/50 text-sky-200',
+        danger: 'bg-slate-900 border-rose-500/60 text-rose-200'
       };
       const icons = {
         success: 'check-circle-2',
         warning: 'alert-triangle',
-        info: 'info'
+        info: 'info',
+        danger: 'droplets'
       };
 
       const toast = document.createElement('div');
       toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm transition-all duration-300 ${colors[type] || colors.info}`;
-      toast.innerHTML = `
-        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
-        <span class="flex-1">${message}</span>
-      `;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1"></span>`;
+      toast.querySelector('span').textContent = message;
+
+      if (action && typeof action.fn === 'function') {
+        const btn = document.createElement('button');
+        btn.className = 'shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer';
+        btn.textContent = action.label || 'Deshacer';
+        btn.onclick = () => { toast.remove(); action.fn(); };
+        toast.appendChild(btn);
+      }
 
       container.appendChild(toast);
       if (window.lucide) lucide.createIcons();
@@ -1788,17 +1848,18 @@
       setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-x-4');
         setTimeout(() => toast.remove(), 300);
-      }, 3500);
+      }, action ? 7000 : 3500);
     }
 
     // ==================== NAVEGACIÓN ====================
     function switchTab(tabName) {
-      const views = ['dashboard', 'cultivos', 'trazabilidad', 'stock', 'asistente'];
+      const views = ['dashboard', 'cultivos', 'trazabilidad', 'stock', 'riego', 'asistente'];
       const titles = {
         dashboard: 'Panel Operativo',
         cultivos: 'Salas y Lotes Multiespecie',
         trazabilidad: 'Bitácora & Trazabilidad',
         stock: 'Stock de Productos e Insumos',
+        riego: 'Clima & Riego Exterior',
         asistente: 'Asistente IA Agronómico & Operativo'
       };
 
@@ -1812,7 +1873,6 @@
 
       document.getElementById('page-title').textContent = titles[tabName] || 'Hashishi Grow';
 
-      // Actualizar estilos sidebar desktop
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const isActive = btn.dataset.nav === tabName;
         btn.className = isActive
@@ -1820,26 +1880,28 @@
           : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60';
       });
 
-      // Actualizar estilos barra móvil
       document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
         const isActive = btn.dataset.nav === tabName;
-        btn.className = `nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium py-1 px-2 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`;
+        btn.className = `nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium py-1 px-1.5 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`;
       });
 
       if (tabName === 'dashboard') updateEnvChart();
       if (tabName === 'asistente') renderAiChat();
+      if (tabName === 'riego') { renderRiego(); refreshWeather(false); }
     }
 
     // ==================== RENDERIZADO DASHBOARD ====================
     function renderDashboard() {
       const totalUnidades = appState.lotes.reduce((acc, l) => acc + Number(l.cantidad || 0), 0);
       const lowStockItems = appState.productos.filter(p => Number(p.stock) <= Number(p.minimo));
-      const totalValorStock = appState.productos.reduce((acc, p) => acc + (Number(p.stock) * Number(p.costo)), 0);
+      const totalValorStock = appState.productos.reduce((acc, p) => acc + (Number(p.stock) * Number(p.costo || 0)), 0);
+      const urgentes = riegoResultados.filter(r => r.esExterior && r.nivel === 'alta');
+      const pronto = riegoResultados.filter(r => r.esExterior && r.nivel === 'media');
 
       document.getElementById('kpi-plantas').textContent = totalUnidades;
       document.getElementById('kpi-lotes-sub').textContent = `en ${appState.lotes.length} lotes`;
       document.getElementById('kpi-salas').textContent = appState.salas.length;
-      document.getElementById('kpi-alertas').textContent = lowStockItems.length;
+      document.getElementById('kpi-alertas').textContent = lowStockItems.length + urgentes.length;
       document.getElementById('kpi-valor-stock').textContent = `$${totalValorStock.toFixed(0)}`;
 
       document.getElementById('badge-lotes-count').textContent = appState.lotes.length;
@@ -1851,123 +1913,164 @@
         alertBadge.classList.add('hidden');
       }
 
+      // Primeros pasos
+      const onboarding = document.getElementById('dashboard-onboarding');
+      const steps = [
+        { done: appState.salas.length > 0, text: 'Creá tu primer espacio (exterior con ubicación para el clima, o interior)', btn: `<button onclick="openNewSalaModal()" class="text-xs font-semibold text-emerald-300 hover:underline cursor-pointer">Crear espacio</button>` },
+        { done: appState.lotes.length > 0, text: 'Cargá tus lotes o plantas (maceta o suelo)', btn: `<button onclick="openNewLoteModal()" class="text-xs font-semibold text-emerald-300 hover:underline cursor-pointer">Nuevo lote</button>` },
+        { done: appState.trazabilidad.some(t => window.HashishiRiego && HashishiRiego.esRegistroDeRiego(t)), text: 'Registrá el último riego de cada lote para calibrar las alertas', btn: `<button onclick="switchTab('riego')" class="text-xs font-semibold text-emerald-300 hover:underline cursor-pointer">Ir a Riego</button>` },
+        { done: localStorage.getItem(NOTIF_ON_KEY) === '1', text: 'Activá las notificaciones de riego', btn: `<button onclick="enableNotifications()" class="text-xs font-semibold text-emerald-300 hover:underline cursor-pointer">Activar</button>` }
+      ];
+      const pending = steps.filter(s => !s.done).length;
+      onboarding.classList.toggle('hidden', pending === 0);
+      onboarding.innerHTML = `
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
+          <h3 class="text-sm font-semibold text-white">Primeros pasos</h3>
+          <span class="text-[11px] font-mono text-slate-400">${steps.length - pending}/${steps.length}</span>
+        </div>
+        <ol class="space-y-2">
+          ${steps.map((s, i) => `
+            <li class="flex items-center justify-between gap-3 text-xs ${s.done ? 'text-slate-500 line-through' : 'text-slate-200'}">
+              <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono ${s.done ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-300'}">${s.done ? '✓' : i + 1}</span>${s.text}</span>
+              ${s.done ? '' : s.btn}
+            </li>`).join('')}
+        </ol>`;
+
+      // Resumen de riego exterior
+      const riegoBox = document.getElementById('dashboard-riego');
+      const exteriores = riegoResultados.filter(r => r.esExterior);
+      riegoBox.classList.toggle('hidden', exteriores.length === 0);
+      if (exteriores.length) {
+        const top = exteriores.filter(r => r.nivel === 'alta' || r.nivel === 'media')
+          .sort((a, b) => HashishiRiego.NIVELES[b.nivel].orden - HashishiRiego.NIVELES[a.nivel].orden).slice(0, 3);
+        riegoBox.innerHTML = `
+          <div class="bg-slate-900/80 border ${urgentes.length ? 'border-rose-500/50' : pronto.length ? 'border-amber-500/40' : 'border-sky-500/30'} rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <i data-lucide="droplets" class="w-4 h-4 text-sky-400"></i> Riego de exterior
+              </h3>
+              <button onclick="switchTab('riego')" class="text-xs text-sky-300 hover:underline cursor-pointer">Ver clima y detalle</button>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs font-mono">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30">${urgentes.length} urgente(s)</span>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">${pronto.length} pronto</span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${exteriores.filter(r => r.nivel === 'baja').length} sin urgencia</span>
+            </div>
+            ${top.length ? `<div class="space-y-2">${top.map(r => riegoRowHTML(r, true)).join('')}</div>` : `<p class="text-xs text-slate-400">Todos los lotes de exterior tienen agua suficiente por ahora.</p>`}
+          </div>`;
+      }
+
       // Selector de sala en gráfico
       const salaSelect = document.getElementById('chart-sala-select');
       const prevVal = salaSelect.value;
-      salaSelect.innerHTML = appState.salas.map(s => `<option value="${s.id}">${s.nombre}</option>`).join('');
+      salaSelect.innerHTML = appState.salas.length
+        ? appState.salas.map(s => `<option value="${s.id}">${esc(s.nombre)}${s.tipoEspacio === 'exterior' ? ' (exterior)' : ''}</option>`).join('')
+        : '<option value="">Sin salas</option>';
       if (prevVal && appState.salas.some(s => s.id === prevVal)) salaSelect.value = prevVal;
 
       // Feed últimos movimientos
       const feedContainer = document.getElementById('dashboard-feed');
       const recent = appState.trazabilidad.slice(0, 6);
-      feedContainer.innerHTML = recent.map(item => `
+      feedContainer.innerHTML = recent.length === 0
+        ? `<div class="text-center py-8 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">Todavía no hay movimientos. Se van a ver acá los riegos y labores que registres.</div>`
+        : recent.map(item => `
         <div onclick="openLoteDetail('${item.loteId}')" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800/90 hover:border-emerald-500/40 transition cursor-pointer space-y-1">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-mono text-emerald-400 font-semibold">${item.loteId}</span>
-            <span class="text-[10px] font-mono text-slate-500">${item.fecha.split(' ')[1] || item.fecha}</span>
+            <span class="text-[11px] font-mono text-emerald-400 font-semibold">${esc(item.loteId)}</span>
+            <span class="text-[10px] font-mono text-slate-500">${esc(item.fecha)}</span>
           </div>
-          <div class="text-xs font-semibold text-white truncate">${item.loteNombre}</div>
-          <p class="text-[11px] text-slate-400 leading-snug">${item.detalle}</p>
-          ${item.insumoNombre ? `<span class="inline-flex items-center gap-1 text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded">-${item.cantidadInsumo}${item.unidadInsumo} ${item.insumoNombre}</span>` : ''}
+          <div class="text-xs font-semibold text-white truncate">${esc(item.loteNombre)}</div>
+          <p class="text-[11px] text-slate-400 leading-snug">${esc(item.detalle)}</p>
+          ${item.insumoNombre ? `<span class="inline-flex items-center gap-1 text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded">-${esc(item.cantidadInsumo)}${esc(item.unidadInsumo)} ${esc(item.insumoNombre)}</span>` : ''}
         </div>
       `).join('');
 
       updateEnvChart();
     }
 
+    // Temperatura / humedad / VPD actuales de una sala (exterior: Open-Meteo; interior: última lectura manual)
+    function salaEnv(sala) {
+      if (sala && sala.tipoEspacio === 'exterior' && sala.lat != null) {
+        const w = weatherByKey[HashishiRiego.locationKey(sala.lat, sala.lon)];
+        const r = HashishiRiego.resumenActual(w);
+        if (r) return r;
+        return { temp: null, humedad: null, vpd: null };
+      }
+      return { temp: sala?.temp ?? null, humedad: sala?.humedad ?? null, vpd: sala?.vpd ?? null };
+    }
+
+    function salasConClima() {
+      return appState.salas.map(s => Object.assign({}, s, salaEnv(s)));
+    }
+
     function updateEnvChart() {
       const salaId = document.getElementById('chart-sala-select')?.value || appState.salas[0]?.id;
       const sala = appState.salas.find(s => s.id === salaId) || appState.salas[0];
-      if (!sala) return;
-
-      // Métricas en vivo de sala seleccionada
       const metricsDiv = document.getElementById('sala-live-metrics');
+      const ctx = document.getElementById('envChart');
+
+      if (envChartInstance) { envChartInstance.destroy(); envChartInstance = null; }
+
+      if (!sala) {
+        metricsDiv.innerHTML = `<div class="col-span-3 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-4 text-center">Creá una sala o espacio para ver su clima acá.</div>`;
+        return;
+      }
+
+      const env = salaEnv(sala);
       metricsDiv.innerHTML = `
         <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
           <span class="text-[10px] text-slate-400 block">Temperatura</span>
-          <span class="text-sm sm:text-lg font-bold font-mono text-amber-400">${sala.temp}°C</span>
+          <span class="text-sm sm:text-lg font-bold font-mono text-amber-400">${fmtNum(env.temp, '°C')}</span>
         </div>
         <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
           <span class="text-[10px] text-slate-400 block">Humedad Rel.</span>
-          <span class="text-sm sm:text-lg font-bold font-mono text-sky-400">${sala.humedad}%</span>
+          <span class="text-sm sm:text-lg font-bold font-mono text-sky-400">${fmtNum(env.humedad, '%')}</span>
         </div>
         <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
-          <span class="text-[10px] text-slate-400 block">VPD Calculado</span>
-          <span class="text-sm sm:text-lg font-bold font-mono text-emerald-400">${sala.vpd} kPa</span>
+          <span class="text-[10px] text-slate-400 block">VPD</span>
+          <span class="text-sm sm:text-lg font-bold font-mono text-emerald-400">${fmtNum(env.vpd, ' kPa')}</span>
         </div>
       `;
 
-      const ctx = document.getElementById('envChart');
-      if (!ctx) return;
+      let serie = null;
+      if (sala.tipoEspacio === 'exterior') {
+        const w = sala.lat != null ? weatherByKey[HashishiRiego.locationKey(sala.lat, sala.lon)] : null;
+        if (w) serie = HashishiRiego.serieGrafico(w);
+      } else if (sala.historialEnv && sala.historialEnv.labels.length) {
+        serie = sala.historialEnv;
+      }
 
-      if (envChartInstance) {
-        envChartInstance.destroy();
+      if (!ctx) return;
+      if (!serie || !serie.labels.length) {
+        const msg = sala.tipoEspacio === 'exterior'
+          ? (sala.lat == null ? 'Configurá la ubicación de este espacio para ver el clima.' : 'Cargando clima…')
+          : 'Sin lecturas todavía. Editá la sala para cargar temperatura y humedad.';
+        metricsDiv.insertAdjacentHTML('beforeend', `<div class="col-span-3 text-[11px] text-slate-500">${msg}</div>`);
+        const c2d = ctx.getContext('2d');
+        c2d.clearRect(0, 0, ctx.width, ctx.height);
+        return;
       }
 
       envChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
-          labels: sala.historialEnv.labels,
+          labels: serie.labels,
           datasets: [
-            {
-              label: 'VPD (kPa)',
-              data: sala.historialEnv.vpd,
-              borderColor: '#10b981',
-              backgroundColor: 'rgba(16, 185, 129, 0.12)',
-              borderWidth: 2.5,
-              tension: 0.35,
-              fill: true,
-              yAxisID: 'yVpd'
-            },
-            {
-              label: 'Temp (°C)',
-              data: sala.historialEnv.temp,
-              borderColor: '#fbbf24',
-              borderWidth: 2,
-              borderDash: [4, 4],
-              tension: 0.35,
-              yAxisID: 'yTemp'
-            },
-            {
-              label: 'Humedad (%)',
-              data: sala.historialEnv.humedad,
-              borderColor: '#38bdf8',
-              borderWidth: 1.8,
-              tension: 0.35,
-              yAxisID: 'yTemp'
-            }
+            { label: 'VPD (kPa)', data: serie.vpd, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.12)', borderWidth: 2.5, tension: 0.35, fill: true, yAxisID: 'yVpd' },
+            { label: 'Temp (°C)', data: serie.temp, borderColor: '#fbbf24', borderWidth: 2, borderDash: [4, 4], tension: 0.35, yAxisID: 'yTemp' },
+            { label: 'Humedad (%)', data: serie.humedad, borderColor: '#38bdf8', borderWidth: 1.8, tension: 0.35, yAxisID: 'yTemp' }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: {
-              labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }
-            }
-          },
+          plugins: { legend: { labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } } } },
           scales: {
-            x: {
-              grid: { color: 'rgba(30, 41, 59, 0.5)' },
-              ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } }
-            },
-            yVpd: {
-              type: 'linear',
-              position: 'left',
-              min: 0,
-              max: 2.2,
-              grid: { color: 'rgba(30, 41, 59, 0.5)' },
-              ticks: { color: '#10b981', font: { family: 'JetBrains Mono', size: 10 } }
-            },
-            yTemp: {
-              type: 'linear',
-              position: 'right',
-              min: 10,
-              max: 100,
-              grid: { drawOnChartArea: false },
-              ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } }
-            }
+            x: { grid: { color: 'rgba(30, 41, 59, 0.5)' }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } } },
+            yVpd: { type: 'linear', position: 'left', suggestedMin: 0, suggestedMax: 2.2, grid: { color: 'rgba(30, 41, 59, 0.5)' }, ticks: { color: '#10b981', font: { family: 'JetBrains Mono', size: 10 } } },
+            yTemp: { type: 'linear', position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } } }
           }
         }
       });
@@ -1975,7 +2078,7 @@
 
     // ==================== RENDERIZADO SALAS Y LOTES ====================
     function renderSalasYLotes() {
-      // Pills de filtro
+      if (activeSalaFilter !== 'ALL' && !appState.salas.some(s => s.id === activeSalaFilter)) activeSalaFilter = 'ALL';
       const pillsContainer = document.getElementById('sala-filter-pills');
       pillsContainer.innerHTML = `
         <button onclick="setSalaFilter('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${activeSalaFilter === 'ALL' ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
@@ -1983,42 +2086,57 @@
         </button>
         ${appState.salas.map(s => `
           <button onclick="setSalaFilter('${s.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${activeSalaFilter === s.id ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-            ${s.nombre}
+            ${esc(s.nombre)}
           </button>
         `).join('')}
       `;
+
+      const container = document.getElementById('salas-container');
+      if (appState.salas.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-14 px-4 bg-slate-900/60 border border-dashed border-slate-700 rounded-2xl space-y-3">
+            <i data-lucide="warehouse" class="w-8 h-8 text-slate-500 mx-auto"></i>
+            <p class="text-sm text-slate-300 font-medium">Todavía no hay salas ni espacios</p>
+            <p class="text-xs text-slate-500">Empezá creando un espacio de exterior (patio, terraza, campo) o una sala interior.</p>
+            <button onclick="openNewSalaModal()" class="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i> Crear espacio</button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
 
       const salasToRender = activeSalaFilter === 'ALL'
         ? appState.salas
         : appState.salas.filter(s => s.id === activeSalaFilter);
 
-      const container = document.getElementById('salas-container');
       container.innerHTML = salasToRender.map(sala => {
         const lotesSala = appState.lotes.filter(l => l.salaId === sala.id);
+        const env = salaEnv(sala);
+        const ext = sala.tipoEspacio === 'exterior';
+        const subtitulo = [ext ? 'Exterior' : 'Interior', sala.ambiente, ext ? (sala.ubicacionNombre || 'sin ubicación') : ''].filter(Boolean).join(' • ');
         return `
           <div class="bg-slate-900/75 border border-slate-800 rounded-2xl overflow-hidden">
-            <!-- Cabecera Sala -->
             <div class="p-4 sm:p-5 bg-slate-925 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                  <h3 class="text-base font-bold text-white">${sala.nombre}</h3>
-                  <span class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${sala.fotoperiodo}</span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <i data-lucide="${ext ? 'sun' : 'lamp'}" class="w-4 h-4 ${ext ? 'text-amber-400' : 'text-emerald-400'}"></i>
+                  <h3 class="text-base font-bold text-white">${esc(sala.nombre)}</h3>
+                  ${sala.fotoperiodo ? `<span class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${esc(sala.fotoperiodo)}</span>` : ''}
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">${sala.ambiente}</p>
+                <p class="text-xs text-slate-400 mt-0.5">${esc(subtitulo)}</p>
               </div>
-              <div class="flex items-center gap-3 text-xs font-mono">
-                <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-amber-400">${sala.temp}°C</span>
-                <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-sky-400">${sala.humedad}% HR</span>
-                <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-emerald-400">VPD ${sala.vpd}</span>
+              <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-amber-400">${fmtNum(env.temp, '°C')}</span>
+                <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-sky-400">${fmtNum(env.humedad, '% HR')}</span>
+                <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-emerald-400">VPD ${fmtNum(env.vpd)}</span>
+                <button onclick="openNewSalaModal(null, '${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar sala"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteSala('${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar sala"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
             </div>
 
-            <!-- Grid de Lotes -->
             <div class="p-4 sm:p-5">
               ${lotesSala.length === 0 ? `
                 <div class="text-center py-8 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                  Sin lotes activos en esta sala. Creá uno desde "+ Nuevo Lote".
+                  Sin lotes en este espacio. <button onclick="openNewLoteModal('${sala.id}')" class="text-emerald-400 hover:underline cursor-pointer">Agregar lote</button>
                 </div>
               ` : `
                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -2033,6 +2151,15 @@
       lucide.createIcons();
     }
 
+    function riegoBadgeClass(nivel) {
+      return {
+        alta: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+        media: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        baja: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        na: 'bg-slate-800 text-slate-400 border-slate-700'
+      }[nivel] || 'bg-slate-800 text-slate-400 border-slate-700';
+    }
+
     function renderLoteCard(lote) {
       const stageColors = {
         'Germinación / Enraizado': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
@@ -2041,32 +2168,41 @@
         'Cosecha / Curado': 'bg-purple-500/15 text-purple-300 border-purple-500/30'
       };
       const badgeClass = stageColors[lote.etapa] || 'bg-slate-800 text-slate-300 border-slate-700';
+      const riego = riegoResultados.find(r => r.loteId === lote.id && r.esExterior);
+      const contenedor = lote.contenedor === 'suelo' ? 'Suelo directo' : `Maceta ${lote.macetaLitros || '?'} L`;
 
       return `
-        <div class="bg-slate-950/90 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-4 flex flex-col justify-between transition group">
+        <div class="bg-slate-950/90 border ${riego && riego.nivel === 'alta' ? 'border-rose-500/50' : 'border-slate-800'} hover:border-emerald-500/40 rounded-2xl p-4 flex flex-col justify-between transition group">
           <div class="space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-xs font-bold text-emerald-400">${lote.id}</span>
-              <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${badgeClass}">${lote.etapa}</span>
+              <span class="font-mono text-xs font-bold text-emerald-400">${esc(lote.id)}</span>
+              <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${badgeClass}">${esc(lote.etapa)}</span>
             </div>
 
             <div>
-              <h4 class="text-sm sm:text-base font-bold text-white group-hover:text-emerald-300 transition">${lote.nombre}</h4>
-              <p class="text-xs text-slate-400">${lote.tipo} • <span class="text-slate-300">${lote.sistema}</span></p>
+              <h4 class="text-sm sm:text-base font-bold text-white group-hover:text-emerald-300 transition">${esc(lote.nombre)}</h4>
+              <p class="text-xs text-slate-400">${esc(lote.tipo)} • <span class="text-slate-300">${esc(lote.sistema)}</span> • ${esc(contenedor)}</p>
             </div>
+
+            ${riego ? `
+              <div class="text-[11px] px-2.5 py-1.5 rounded-lg border ${riegoBadgeClass(riego.nivel)} flex items-center gap-1.5">
+                <i data-lucide="droplets" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="font-semibold">${esc(riego.etiqueta)}</span>
+                ${riego.deficitPct != null ? `<span class="font-mono opacity-80">• ${riego.deficitPct}% consumido</span>` : ''}
+              </div>` : ''}
 
             <div class="grid grid-cols-3 gap-2 pt-1">
               <div class="bg-slate-900/90 border border-slate-800/80 rounded-xl p-2 text-center">
                 <span class="text-[10px] text-slate-500 block">Unidades</span>
-                <span class="text-xs sm:text-sm font-mono font-bold text-white">${lote.cantidad} u.</span>
+                <span class="text-xs sm:text-sm font-mono font-bold text-white">${esc(lote.cantidad)} u.</span>
               </div>
               <div class="bg-slate-900/90 border border-slate-800/80 rounded-xl p-2 text-center">
                 <span class="text-[10px] text-slate-500 block">Últ. pH</span>
-                <span class="text-xs sm:text-sm font-mono font-bold text-sky-400">${lote.ultimoPh ?? 'N/A'}</span>
+                <span class="text-xs sm:text-sm font-mono font-bold text-sky-400">${fmtNum(lote.ultimoPh)}</span>
               </div>
               <div class="bg-slate-900/90 border border-slate-800/80 rounded-xl p-2 text-center">
                 <span class="text-[10px] text-slate-500 block">Últ. EC</span>
-                <span class="text-xs sm:text-sm font-mono font-bold text-amber-400">${lote.ultimoEc ?? 'N/A'}</span>
+                <span class="text-xs sm:text-sm font-mono font-bold text-amber-400">${fmtNum(lote.ultimoEc)}</span>
               </div>
             </div>
           </div>
@@ -2075,8 +2211,14 @@
             <button onclick="openLoteDetail('${lote.id}')" class="flex-1 bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 border border-emerald-500/30 font-semibold text-xs py-2 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5">
               <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Ficha & Labor
             </button>
+            <button onclick="openNewLoteModal(null, '${lote.id}')" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer" title="Editar lote">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
             <button onclick="openQrLabelModal('${lote.id}')" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer" title="Ver / Imprimir Etiqueta QR">
               <i data-lucide="qr-code" class="w-4 h-4 text-emerald-400"></i>
+            </button>
+            <button onclick="deleteLote('${lote.id}')" class="p-2 rounded-xl bg-slate-900 hover:bg-rose-950 text-rose-300 border border-slate-700 transition cursor-pointer" title="Eliminar lote">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
@@ -2089,9 +2231,18 @@
     }
 
     // ==================== FICHA DE LOTE & ACCIONES ====================
+    function logRowActions(log) {
+      return `
+        <div class="flex items-center gap-1 shrink-0">
+          <button onclick="openEditLog('${log.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer" title="Editar registro"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+          <button onclick="deleteLog('${log.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 cursor-pointer" title="Eliminar registro"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>`;
+    }
+
     function openLoteDetail(loteId) {
       const lote = appState.lotes.find(l => l.id === loteId);
-      if (!lote) return;
+      if (!lote) { showToast('Ese lote ya no existe', 'warning'); return; }
+      currentDetailLoteId = lote.id;
 
       const sala = appState.salas.find(s => s.id === lote.salaId);
 
@@ -2099,60 +2250,60 @@
       document.getElementById('detail-lote-tipo').textContent = lote.tipo;
       document.getElementById('detail-lote-etapa').textContent = lote.etapa;
       document.getElementById('detail-lote-nombre').textContent = lote.nombre;
-      document.getElementById('detail-lote-meta').textContent = `${sala ? sala.nombre : ''} • ${lote.sistema} • Origen: ${lote.origen} • Inicio: ${lote.fechaInicio}`;
+      const contenedor = lote.contenedor === 'suelo' ? 'Suelo directo' : `Maceta ${lote.macetaLitros || '?'} L`;
+      document.getElementById('detail-lote-meta').textContent = `${sala ? sala.nombre : 'Sin sala'} • ${lote.sistema} • ${contenedor} • Origen: ${lote.origen || '—'} • Inicio: ${lote.fechaInicio}`;
       document.getElementById('action-lote-id').value = lote.id;
 
       document.getElementById('btn-detail-qr').onclick = () => openQrLabelModal(lote.id);
+      document.getElementById('btn-detail-edit').onclick = () => openNewLoteModal(null, lote.id);
+      document.getElementById('btn-detail-delete').onclick = () => deleteLote(lote.id);
       document.getElementById('btn-detail-voice').onclick = () => {
         closeModal('modal-lote-detail');
         openVoiceModal(lote.id);
       };
 
-      // Stats
       document.getElementById('detail-lote-stats').innerHTML = `
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <span class="text-[10px] text-slate-400 block">Unidades Activas</span>
-          <span class="text-base font-bold font-mono text-white">${lote.cantidad} u.</span>
+          <span class="text-base font-bold font-mono text-white">${esc(lote.cantidad)} u.</span>
         </div>
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <span class="text-[10px] text-slate-400 block">pH / EC Actual</span>
-          <span class="text-base font-bold font-mono text-sky-400">${lote.ultimoPh ?? '-'} / ${lote.ultimoEc ?? '-'}</span>
+          <span class="text-base font-bold font-mono text-sky-400">${fmtNum(lote.ultimoPh)} / ${fmtNum(lote.ultimoEc)}</span>
         </div>
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <span class="text-[10px] text-slate-400 block">Cosecha Húmeda</span>
-          <span class="text-base font-bold font-mono text-amber-400">${lote.pesoHumedo || 0} g</span>
+          <span class="text-base font-bold font-mono text-amber-400">${esc(lote.pesoHumedo || 0)} g</span>
         </div>
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <span class="text-[10px] text-slate-400 block">Cosecha Seca Neta</span>
-          <span class="text-base font-bold font-mono text-emerald-400">${lote.pesoSeco || 0} g</span>
+          <span class="text-base font-bold font-mono text-emerald-400">${esc(lote.pesoSeco || 0)} g</span>
         </div>
       `;
 
-      // Poblar selector de insumos de stock
+      const riego = riegoResultados.find(r => r.loteId === lote.id && r.esExterior);
+      document.getElementById('detail-lote-riego').innerHTML = riego ? riegoRowHTML(riego, false) : '';
+
       const prodSelect = document.getElementById('action-producto-id');
       prodSelect.innerHTML = `<option value="">-- Sin consumo de insumo --</option>` +
-        appState.productos.map(p => `<option value="${p.id}">${p.nombre} (Disp: ${p.stock} ${p.unidad})</option>`).join('');
+        appState.productos.map(p => `<option value="${p.id}">${esc(p.nombre)} (Disp: ${esc(p.stock)} ${esc(p.unidad)})</option>`).join('');
 
-      // Historial de este lote
       const loteLogs = appState.trazabilidad.filter(t => t.loteId === lote.id);
       const historyDiv = document.getElementById('detail-lote-history');
       historyDiv.innerHTML = loteLogs.length === 0
         ? `<p class="text-xs text-slate-500">No hay eventos registrados aún.</p>`
         : loteLogs.map(log => `
-          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-emerald-400">${log.tipo}</span>
-                <span class="text-[10px] font-mono text-slate-500">${log.fecha}</span>
-                <span class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">${log.origenRegistro || 'Manual'}</span>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold text-emerald-400">${esc(log.tipo)}</span>
+                <span class="text-[10px] font-mono text-slate-500">${esc(log.fecha)}</span>
+                <span class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">${esc(log.origenRegistro || 'Manual')}</span>
+                ${log.insumoNombre ? `<span class="text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded">-${esc(log.cantidadInsumo)} ${esc(log.unidadInsumo)} ${esc(log.insumoNombre)}</span>` : ''}
               </div>
-              <p class="text-xs text-slate-300 mt-1">${log.detalle}</p>
+              <p class="text-xs text-slate-300 mt-1">${esc(log.detalle)}</p>
             </div>
-            ${log.insumoNombre ? `
-              <span class="shrink-0 text-[11px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-lg">
-                -${log.cantidadInsumo} ${log.unidadInsumo} ${log.insumoNombre}
-              </span>
-            ` : ''}
+            ${logRowActions(log)}
           </div>
         `).join('');
 
@@ -2182,6 +2333,15 @@
       const prodCant = parseFloat(document.getElementById('action-producto-cant').value) || 0;
       const notas = document.getElementById('action-notas').value.trim();
 
+      // Validar stock antes de modificar nada
+      if (prodId && prodCant > 0) {
+        const prod = appState.productos.find(p => p.id === prodId);
+        if (prod && Number(prod.stock) < prodCant) {
+          showToast(`Stock insuficiente de ${prod.nombre} (Disponible: ${prod.stock}${prod.unidad})`, 'warning');
+          return;
+        }
+      }
+
       let detalleParts = [];
 
       if (tipo === 'Riego / Nutrición') {
@@ -2198,7 +2358,6 @@
         if (humedo > 0) lote.pesoHumedo = (lote.pesoHumedo || 0) + humedo;
         if (seco > 0) {
           lote.pesoSeco = (lote.pesoSeco || 0) + seco;
-          // Ingresar cosecha seca al inventario de producto terminado
           appState.productos.unshift({
             id: 'PROD-' + Date.now(),
             sku: 'COS-' + lote.id.split('-').pop(),
@@ -2207,23 +2366,18 @@
             categoria: 'Cosecha / Producto Terminado',
             stock: seco,
             unidad: 'g',
-            minimo: 50,
-            costo: 1.5
+            minimo: 0,
+            costo: 0
           });
         }
         detalleParts.push(`Pesaje registrado: ${humedo}g húmedo / ${seco}g seco`);
       }
 
-      // Descuento automático de stock si se seleccionó producto
       let insumoUsado = null;
       if (prodId && prodCant > 0) {
         const prod = appState.productos.find(p => p.id === prodId);
         if (prod) {
-          if (prod.stock < prodCant) {
-            showToast(`Stock insuficiente de ${prod.nombre} (Disponible: ${prod.stock}${prod.unidad})`, 'warning');
-            return;
-          }
-          prod.stock = Number((prod.stock - prodCant).toFixed(2));
+          prod.stock = Number((Number(prod.stock) - prodCant).toFixed(2));
           insumoUsado = prod;
           detalleParts.push(`Aplicado: ${prodCant} ${prod.unidad} de ${prod.nombre}`);
         }
@@ -2233,12 +2387,14 @@
       if (detalleParts.length === 0) detalleParts.push(`${tipo} ejecutada sin observaciones`);
 
       appState.trazabilidad.unshift({
-        id: 'TRX-' + Math.floor(1000 + Math.random() * 9000),
+        id: newLogId(),
         fecha: getFormattedNow(),
         loteId: lote.id,
         loteNombre: lote.nombre,
         tipo: tipo,
         detalle: detalleParts.join(' • '),
+        esRiego: tipo === 'Riego / Nutrición',
+        litros: litros,
         insumoId: insumoUsado ? insumoUsado.id : null,
         insumoNombre: insumoUsado ? insumoUsado.nombre : null,
         cantidadInsumo: insumoUsado ? prodCant : 0,
@@ -2248,9 +2404,13 @@
 
       document.getElementById('form-lote-action').reset();
       toggleActionFields();
-      saveState();
+      saveState(`${tipo.toLowerCase()} en ${lote.nombre}`);
       openLoteDetail(lote.id);
-      showToast(insumoUsado ? `Labor registrada y descontados ${prodCant}${insumoUsado.unidad} de stock` : 'Labor registrada en trazabilidad', 'success');
+      showToast(insumoUsado ? `Labor registrada y descontados ${prodCant}${insumoUsado.unidad} de stock` : 'Labor registrada en trazabilidad', 'success', undoAction());
+    }
+
+    function newLogId() {
+      return 'TRX-' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 100);
     }
 
     // ==================== GENERADOR DE ETIQUETA QR IMPRIMIBLE ====================
@@ -2282,10 +2442,10 @@
 
       // Poblar simuladores
       document.getElementById('sim-scan-lote').innerHTML = appState.lotes.map(l =>
-        `<option value="${l.id}">${l.id} - ${l.nombre}</option>`
+        `<option value="${l.id}">${esc(l.id)} - ${esc(l.nombre)}</option>`
       ).join('');
       document.getElementById('sim-scan-insumo').innerHTML = appState.productos.map(p =>
-        `<option value="${p.id}">[${p.sku}] ${p.nombre}</option>`
+        `<option value="${p.id}">[${esc(p.sku)}] ${esc(p.nombre)}</option>`
       ).join('');
 
       const videoEl = document.getElementById('scanner-video');
@@ -2320,6 +2480,7 @@
     function triggerSimulatedLoteScan() {
       const loteId = document.getElementById('sim-scan-lote').value;
       closeScannerModal();
+      if (!loteId) { showToast('No hay lotes cargados todavía', 'info'); return; }
       showToast(`QR Escaneado: ${loteId}`, 'success');
       openLoteDetail(loteId);
     }
@@ -2340,12 +2501,12 @@
       document.getElementById('modal-voice').classList.remove('hidden');
 
       const loteSelect = document.getElementById('parsed-lote');
-      loteSelect.innerHTML = appState.lotes.map(l => `<option value="${l.id}">${l.id} - ${l.nombre}</option>`).join('');
+      loteSelect.innerHTML = appState.lotes.map(l => `<option value="${l.id}">${esc(l.id)} - ${esc(l.nombre)}</option>`).join('');
       if (preselectedLoteId) loteSelect.value = preselectedLoteId;
 
       const insumoSelect = document.getElementById('parsed-insumo');
       insumoSelect.innerHTML = `<option value="">-- Ninguno --</option>` +
-        appState.productos.map(p => `<option value="${p.id}">${p.nombre} (${p.stock}${p.unidad})</option>`).join('');
+        appState.productos.map(p => `<option value="${p.id}">${esc(p.nombre)} (${esc(p.stock)}${esc(p.unidad)})</option>`).join('');
 
       document.getElementById('voice-transcript').value = '';
       document.getElementById('parsed-litros').value = '';
@@ -2482,7 +2643,7 @@
     function confirmVoiceRecord() {
       const loteId = document.getElementById('parsed-lote').value;
       const lote = appState.lotes.find(l => l.id === loteId);
-      if (!lote) return;
+      if (!lote) { showToast('Primero creá un lote para registrar la nota', 'info'); return; }
 
       const litros = parseFloat(document.getElementById('parsed-litros').value) || null;
       const ph = parseFloat(document.getElementById('parsed-ph').value) || null;
@@ -2509,12 +2670,14 @@
       if (transcript) parts.push(`Nota: "${transcript}"`);
 
       appState.trazabilidad.unshift({
-        id: 'TRX-' + Math.floor(1000 + Math.random() * 9000),
+        id: newLogId(),
         fecha: getFormattedNow(),
         loteId: lote.id,
         loteNombre: lote.nombre,
         tipo: 'Nota de Voz IA',
         detalle: parts.join(' • '),
+        esRiego: !!litros,
+        litros: litros,
         insumoId: insumoUsado ? insumoUsado.id : null,
         insumoNombre: insumoUsado ? insumoUsado.nombre : null,
         cantidadInsumo: insumoUsado ? dosis : 0,
@@ -2523,8 +2686,8 @@
       });
 
       closeVoiceModal();
-      saveState();
-      showToast('Nota de voz procesada, guardada y descontada de stock', 'success');
+      saveState(`nota de voz en ${lote.nombre}`);
+      showToast('Nota de voz procesada, guardada y descontada de stock', 'success', undoAction());
     }
 
     // ==================== TRAZABILIDAD COMPLETA ====================
@@ -2532,8 +2695,8 @@
       const loteSelect = document.getElementById('trace-filter-lote');
       const currentLote = loteSelect.value;
       loteSelect.innerHTML = `<option value="ALL">Todos los Lotes</option>` +
-        appState.lotes.map(l => `<option value="${l.id}">${l.id} - ${l.nombre}</option>`).join('');
-      if (currentLote) loteSelect.value = currentLote;
+        appState.lotes.map(l => `<option value="${l.id}">${esc(l.id)} - ${esc(l.nombre)}</option>`).join('');
+      if (currentLote && (currentLote === 'ALL' || appState.lotes.some(l => l.id === currentLote))) loteSelect.value = currentLote;
 
       const filterLote = loteSelect.value;
       const filterTipo = document.getElementById('trace-filter-tipo').value;
@@ -2546,38 +2709,90 @@
 
       const timeline = document.getElementById('trace-timeline');
       timeline.innerHTML = filtered.length === 0
-        ? `<div class="text-center py-10 text-xs text-slate-500">No hay registros que coincidan con los filtros.</div>`
+        ? `<div class="text-center py-10 text-xs text-slate-500">${appState.trazabilidad.length ? 'No hay registros que coincidan con los filtros.' : 'La bitácora está vacía. Registrá labores desde la ficha de cada lote o por voz.'}</div>`
         : filtered.map(item => `
           <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1">
+            <div class="space-y-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-[11px] text-slate-500">${item.id}</span>
-                <span class="font-mono text-xs font-bold text-emerald-400 cursor-pointer hover:underline" onclick="openLoteDetail('${item.loteId}')">${item.loteId}</span>
-                <span class="text-xs font-semibold text-white">${item.loteNombre}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">${item.tipo}</span>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">${item.origenRegistro || 'Sistema'}</span>
+                <span class="font-mono text-xs font-bold text-emerald-400 cursor-pointer hover:underline" onclick="openLoteDetail('${item.loteId}')">${esc(item.loteId)}</span>
+                <span class="text-xs font-semibold text-white">${esc(item.loteNombre)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">${esc(item.tipo)}</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">${esc(item.origenRegistro || 'Sistema')}</span>
               </div>
-              <p class="text-xs sm:text-sm text-slate-300">${item.detalle}</p>
+              <p class="text-xs sm:text-sm text-slate-300">${esc(item.detalle)}</p>
             </div>
-            <div class="flex sm:flex-col items-end justify-between gap-1 shrink-0">
-              <span class="text-xs font-mono text-slate-400">${item.fecha}</span>
+            <div class="flex sm:flex-col items-end justify-between gap-1.5 shrink-0">
+              <span class="text-xs font-mono text-slate-400">${esc(item.fecha)}</span>
               ${item.insumoNombre ? `
                 <span class="text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-lg">
-                  Stock -${item.cantidadInsumo} ${item.unidadInsumo}
+                  Stock -${esc(item.cantidadInsumo)} ${esc(item.unidadInsumo)}
                 </span>
               ` : ''}
+              ${logRowActions(item)}
             </div>
           </div>
         `).join('');
     }
 
+    function openEditLog(logId) {
+      const log = appState.trazabilidad.find(t => t.id === logId);
+      if (!log) return;
+      document.getElementById('edit-log-id').value = log.id;
+      document.getElementById('edit-log-fecha').value = String(log.fecha || '').replace(' ', 'T').slice(0, 16);
+      const tipoSel = document.getElementById('edit-log-tipo');
+      if (![...tipoSel.options].some(o => o.value === log.tipo)) tipoSel.add(new Option(log.tipo, log.tipo));
+      tipoSel.value = log.tipo;
+      document.getElementById('edit-log-detalle').value = log.detalle || '';
+      document.getElementById('edit-log-insumo-note').textContent = log.insumoNombre
+        ? `Este registro descontó ${log.cantidadInsumo} ${log.unidadInsumo} de ${log.insumoNombre}. Para corregir la cantidad, eliminá el registro (se devuelve al stock) y cargalo de nuevo.`
+        : '';
+      document.getElementById('modal-edit-log').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function saveEditedLog(e) {
+      e.preventDefault();
+      const log = appState.trazabilidad.find(t => t.id === document.getElementById('edit-log-id').value);
+      if (!log) return;
+      const fecha = document.getElementById('edit-log-fecha').value;
+      log.fecha = fecha ? fecha.replace('T', ' ').slice(0, 16) : log.fecha;
+      log.tipo = document.getElementById('edit-log-tipo').value;
+      log.detalle = document.getElementById('edit-log-detalle').value.trim();
+      log.esRiego = log.tipo === 'Riego / Nutrición' || /\briego\s+\d/i.test(log.detalle);
+      // Mantener la bitácora ordenada por fecha (más reciente primero)
+      appState.trazabilidad.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+      closeModal('modal-edit-log');
+      saveState('editar registro de bitácora');
+      if (currentDetailLoteId && !document.getElementById('modal-lote-detail').classList.contains('hidden')) openLoteDetail(currentDetailLoteId);
+      showToast('Registro actualizado', 'success', undoAction());
+    }
+
+    function deleteLog(logId) {
+      const idx = appState.trazabilidad.findIndex(t => t.id === logId);
+      if (idx < 0) return;
+      const log = appState.trazabilidad[idx];
+      let devuelto = '';
+      if (log.insumoId && Number(log.cantidadInsumo) > 0) {
+        const prod = appState.productos.find(p => p.id === log.insumoId);
+        if (prod) {
+          prod.stock = Number((Number(prod.stock) + Number(log.cantidadInsumo)).toFixed(2));
+          devuelto = ` (se devolvieron ${log.cantidadInsumo} ${log.unidadInsumo} al stock)`;
+        }
+      }
+      appState.trazabilidad.splice(idx, 1);
+      saveState('eliminar registro de bitácora');
+      if (currentDetailLoteId && !document.getElementById('modal-lote-detail').classList.contains('hidden')) openLoteDetail(currentDetailLoteId);
+      showToast('Registro eliminado' + devuelto, 'info', undoAction());
+    }
+
     // ==================== STOCK E INVENTARIO ====================
     function renderStock() {
       const categories = ['ALL', ...new Set(appState.productos.map(p => p.categoria))];
+      if (!categories.includes(activeStockCatFilter)) activeStockCatFilter = 'ALL';
       const catContainer = document.getElementById('stock-category-filters');
       catContainer.innerHTML = categories.map(cat => `
-        <button onclick="setStockCatFilter('${cat}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${activeStockCatFilter === cat ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'}">
-          ${cat === 'ALL' ? 'Todos los Insumos' : cat}
+        <button onclick="setStockCatFilter(this.dataset.cat)" data-cat="${esc(cat)}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${activeStockCatFilter === cat ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'}">
+          ${cat === 'ALL' ? 'Todos los Insumos' : esc(cat)}
         </button>
       `).join('');
 
@@ -2586,25 +2801,29 @@
         : appState.productos.filter(p => p.categoria === activeStockCatFilter);
 
       const tbody = document.getElementById('stock-table-body');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-500">Sin productos cargados. Usá "Alta de Producto" para sumar fertilizantes, sustratos, etc.</td></tr>`;
+        return;
+      }
       tbody.innerHTML = list.map(prod => {
         const isLow = Number(prod.stock) <= Number(prod.minimo);
-        const step = (prod.unidad === 'L' || prod.unidad === 'kg') ? 1 : 50;
+        const step = (prod.unidad === 'L' || prod.unidad === 'kg' || prod.unidad === 'u') ? 1 : 50;
         return `
           <tr class="hover:bg-slate-800/40 transition">
             <td class="py-3.5 px-4">
-              <div class="font-mono text-[11px] text-slate-400">${prod.sku}</div>
-              <div class="font-semibold text-white text-xs sm:text-sm">${prod.nombre}</div>
-              <div class="text-[11px] text-slate-500">${prod.marca}</div>
+              <div class="font-mono text-[11px] text-slate-400">${esc(prod.sku || '—')}</div>
+              <div class="font-semibold text-white text-xs sm:text-sm">${esc(prod.nombre)}</div>
+              <div class="text-[11px] text-slate-500">${esc(prod.marca || '')}</div>
             </td>
             <td class="py-3.5 px-4">
-              <span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">${prod.categoria}</span>
+              <span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">${esc(prod.categoria)}</span>
             </td>
             <td class="py-3.5 px-4">
-              <span class="font-mono font-bold text-sm ${isLow ? 'text-amber-400' : 'text-emerald-400'}">${prod.stock} ${prod.unidad}</span>
-              <span class="block text-[10px] text-slate-500">Mín: ${prod.minimo} ${prod.unidad}</span>
+              <span class="font-mono font-bold text-sm ${isLow ? 'text-amber-400' : 'text-emerald-400'}">${esc(prod.stock)} ${esc(prod.unidad)}</span>
+              <span class="block text-[10px] text-slate-500">Mín: ${esc(prod.minimo)} ${esc(prod.unidad)}</span>
             </td>
             <td class="py-3.5 px-4 hidden sm:table-cell font-mono text-xs text-slate-300">
-              $${Number(prod.costo).toFixed(2)} / ${prod.unidad}
+              $${Number(prod.costo || 0).toFixed(2)} / ${esc(prod.unidad)}
             </td>
             <td class="py-3.5 px-4 hidden md:table-cell">
               ${isLow
@@ -2616,6 +2835,8 @@
               <div class="inline-flex items-center gap-1.5">
                 <button onclick="adjustStock('${prod.id}', -${step})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-300 hover:text-rose-300 border border-slate-700 font-mono text-xs cursor-pointer" title="Descontar">-${step}</button>
                 <button onclick="adjustStock('${prod.id}', ${step})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-950 text-slate-300 hover:text-emerald-300 border border-slate-700 font-mono text-xs cursor-pointer" title="Ingresar">+${step}</button>
+                <button onclick="openNewProductModal('${prod.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar producto"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteProducto('${prod.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar producto"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
             </td>
           </tr>
@@ -2632,53 +2853,128 @@
       const prod = appState.productos.find(p => p.id === prodId);
       if (!prod) return;
       prod.stock = Math.max(0, Number((Number(prod.stock) + delta).toFixed(2)));
-      saveState();
-      showToast(`Stock actualizado: ${prod.nombre} (${prod.stock} ${prod.unidad})`, 'info');
+      saveState(`ajuste de stock de ${prod.nombre}`);
+      showToast(`Stock actualizado: ${prod.nombre} (${prod.stock} ${prod.unidad})`, 'info', undoAction());
+    }
+
+    function deleteProducto(prodId) {
+      const prod = appState.productos.find(p => p.id === prodId);
+      if (!prod) return;
+      appState.productos = appState.productos.filter(p => p.id !== prodId);
+      saveState(`eliminar producto ${prod.nombre}`);
+      showToast(`Producto "${prod.nombre}" eliminado`, 'info', undoAction());
     }
 
     // ==================== CREACIÓN DE SALAS, LOTES Y PRODUCTOS ====================
-    function openNewLoteModal() {
+    function openNewLoteModal(preselectSalaId = null, editLoteId = null) {
+      if (appState.salas.length === 0) {
+        showToast('Primero creá una sala o espacio para ubicar el lote', 'info');
+        openNewSalaModal();
+        return;
+      }
+      const lote = editLoteId ? appState.lotes.find(l => l.id === editLoteId) : null;
+      const form = document.getElementById('form-lote');
+      form.reset();
       const select = document.getElementById('new-lote-sala');
-      select.innerHTML = appState.salas.map(s => `<option value="${s.id}">${s.nombre}</option>`).join('');
+      select.innerHTML = appState.salas.map(s => `<option value="${s.id}">${esc(s.nombre)}${s.tipoEspacio === 'exterior' ? ' (exterior)' : ''}</option>`).join('');
+
+      document.getElementById('edit-lote-id').value = lote ? lote.id : '';
+      document.getElementById('lote-modal-title').textContent = lote ? `Editar lote ${lote.id}` : 'Alta de Nuevo Lote / Cultivo';
+      document.getElementById('lote-modal-submit').textContent = lote ? 'Guardar cambios' : 'Crear Lote y Generar QR';
+
+      const setSelect = (id, value) => {
+        const el = document.getElementById(id);
+        if (value == null) return;
+        if (![...el.options].some(o => o.value === value)) el.add(new Option(value, value));
+        el.value = value;
+      };
+
+      if (lote) {
+        select.value = lote.salaId;
+        setSelect('new-lote-tipo', lote.tipo);
+        document.getElementById('new-lote-nombre').value = lote.nombre;
+        setSelect('new-lote-sistema', lote.sistema);
+        document.getElementById('new-lote-cantidad').value = lote.cantidad;
+        setSelect('new-lote-etapa', lote.etapa);
+        document.getElementById('new-lote-origen').value = lote.origen || '';
+        document.getElementById('new-lote-fecha').value = lote.fechaInicio || '';
+        document.getElementById('new-lote-contenedor').value = lote.contenedor || 'maceta';
+        document.getElementById('new-lote-maceta').value = lote.macetaLitros || 20;
+      } else {
+        if (preselectSalaId) select.value = preselectSalaId;
+        else if (activeSalaFilter !== 'ALL') select.value = activeSalaFilter;
+        const sala = appState.salas.find(s => s.id === select.value);
+        if (sala && sala.tipoEspacio === 'exterior') setSelect('new-lote-sistema', 'Tierra (exterior)');
+        document.getElementById('new-lote-fecha').value = new Date().toISOString().split('T')[0];
+      }
+      toggleLoteContenedorFields();
       document.getElementById('modal-new-lote').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function toggleLoteContenedorFields() {
+      const c = document.getElementById('new-lote-contenedor').value;
+      document.getElementById('field-maceta-litros').classList.toggle('hidden', c !== 'maceta');
+    }
+
+    function nextLoteId() {
+      const year = new Date().getFullYear();
+      const prefix = `LOT-${year}-`;
+      const max = appState.lotes
+        .filter(l => String(l.id).startsWith(prefix))
+        .reduce((m, l) => Math.max(m, parseInt(String(l.id).slice(prefix.length), 10) || 0), 0);
+      let n = max + 1;
+      while (appState.trazabilidad.some(t => t.loteId === prefix + String(n).padStart(3, '0'))) n++;
+      return prefix + String(n).padStart(3, '0');
     }
 
     function createNewLote(e) {
       e.preventDefault();
-      const nextNum = String(appState.lotes.length + 1).padStart(3, '0');
-      const newId = `LOT-2026-${nextNum}`;
-      const salaId = document.getElementById('new-lote-sala').value;
-      const tipo = document.getElementById('new-lote-tipo').value;
-      const nombre = document.getElementById('new-lote-nombre').value.trim();
-      const sistema = document.getElementById('new-lote-sistema').value;
-      const cantidad = parseInt(document.getElementById('new-lote-cantidad').value, 10);
-      const etapa = document.getElementById('new-lote-etapa').value;
-      const origen = document.getElementById('new-lote-origen').value.trim();
+      const editId = document.getElementById('edit-lote-id').value;
+      const datos = {
+        salaId: document.getElementById('new-lote-sala').value,
+        tipo: document.getElementById('new-lote-tipo').value,
+        nombre: document.getElementById('new-lote-nombre').value.trim(),
+        sistema: document.getElementById('new-lote-sistema').value,
+        cantidad: parseInt(document.getElementById('new-lote-cantidad').value, 10) || 1,
+        etapa: document.getElementById('new-lote-etapa').value,
+        origen: document.getElementById('new-lote-origen').value.trim(),
+        fechaInicio: document.getElementById('new-lote-fecha').value || new Date().toISOString().split('T')[0],
+        contenedor: document.getElementById('new-lote-contenedor').value,
+        macetaLitros: parseFloat(document.getElementById('new-lote-maceta').value) || null
+      };
+      if (datos.contenedor !== 'maceta') datos.macetaLitros = null;
 
-      const nuevoLote = {
+      if (editId) {
+        const lote = appState.lotes.find(l => l.id === editId);
+        if (!lote) return;
+        const cambioNombre = lote.nombre !== datos.nombre;
+        Object.assign(lote, datos);
+        if (cambioNombre) appState.trazabilidad.forEach(t => { if (t.loteId === lote.id) t.loteNombre = lote.nombre; });
+        closeModal('modal-new-lote');
+        saveState(`editar lote ${lote.nombre}`);
+        if (currentDetailLoteId === lote.id && !document.getElementById('modal-lote-detail').classList.contains('hidden')) openLoteDetail(lote.id);
+        showToast(`Lote ${lote.id} actualizado`, 'success', undoAction());
+        return;
+      }
+
+      const newId = nextLoteId();
+      const nuevoLote = Object.assign({
         id: newId,
-        salaId,
-        nombre,
-        tipo,
-        sistema,
-        etapa,
-        cantidad,
-        origen,
-        fechaInicio: new Date().toISOString().split('T')[0],
-        ultimoPh: tipo.includes('Hongos') ? null : 6.0,
-        ultimoEc: tipo.includes('Hongos') ? null : 1.2,
+        ultimoPh: null,
+        ultimoEc: null,
         pesoHumedo: 0,
         pesoSeco: 0
-      };
+      }, datos);
 
       appState.lotes.unshift(nuevoLote);
       appState.trazabilidad.unshift({
-        id: 'TRX-' + Math.floor(1000 + Math.random() * 9000),
+        id: newLogId(),
         fecha: getFormattedNow(),
         loteId: newId,
-        loteNombre: nombre,
+        loteNombre: datos.nombre,
         tipo: 'Creación de Lote',
-        detalle: `Alta de lote (${cantidad} u.) • ${tipo} • Sistema: ${sistema} • Origen: ${origen}`,
+        detalle: `Alta de lote (${datos.cantidad} u.) • ${datos.tipo} • Sistema: ${datos.sistema}${datos.origen ? ' • Origen: ' + datos.origen : ''}`,
         insumoId: null,
         insumoNombre: null,
         cantidadInsumo: 0,
@@ -2687,63 +2983,212 @@
       });
 
       closeModal('modal-new-lote');
-      saveState();
-      showToast(`Lote ${newId} (${nombre}) creado con QR listo`, 'success');
+      saveState(`crear lote ${datos.nombre}`);
+      showToast(`Lote ${newId} (${datos.nombre}) creado con QR listo`, 'success', undoAction());
       openQrLabelModal(newId);
     }
 
-    function openNewSalaModal() {
+    function deleteLote(loteId) {
+      const lote = appState.lotes.find(l => l.id === loteId);
+      if (!lote) return;
+      const nLogs = appState.trazabilidad.filter(t => t.loteId === loteId).length;
+      if (nLogs > 1 && !confirm(`¿Eliminar el lote "${lote.nombre}" y sus ${nLogs} registros de bitácora? El stock usado no se devuelve. Podés deshacerlo.`)) return;
+      appState.lotes = appState.lotes.filter(l => l.id !== loteId);
+      appState.trazabilidad = appState.trazabilidad.filter(t => t.loteId !== loteId);
+      if (currentDetailLoteId === loteId) closeModal('modal-lote-detail');
+      saveState(`eliminar lote ${lote.nombre}`);
+      showToast(`Lote "${lote.nombre}" eliminado`, 'info', undoAction());
+    }
+
+    function openNewSalaModal(tipoPreset = null, editSalaId = null) {
+      const sala = editSalaId ? appState.salas.find(s => s.id === editSalaId) : null;
+      document.getElementById('form-sala').reset();
+      document.getElementById('edit-sala-id').value = sala ? sala.id : '';
+      document.getElementById('sala-modal-title').textContent = sala ? 'Editar sala / espacio' : 'Crear Nueva Sala / Espacio';
+      document.getElementById('sala-modal-submit').textContent = sala ? 'Guardar cambios' : 'Guardar Sala';
+      document.getElementById('sala-ubic-resultados').innerHTML = '';
+
+      const tipo = sala ? (sala.tipoEspacio || 'interior') : (tipoPreset || 'exterior');
+      document.querySelectorAll('input[name="sala-tipo"]').forEach(r => { r.checked = r.value === tipo; });
+
+      document.getElementById('new-sala-nombre').value = sala ? sala.nombre : '';
+      document.getElementById('new-sala-ambiente').value = sala ? (sala.ambiente || '') : '';
+      document.getElementById('new-sala-luz').value = sala ? (sala.fotoperiodo || '') : '';
+
+      // Ubicación: la de la sala, o la última usada como sugerencia
+      const ref = sala && sala.lat != null ? sala : (appState.config.ultimaUbicacion || null);
+      setSalaLocation(ref ? ref.lat : null, ref ? ref.lon : null, ref ? (ref.ubicacionNombre || ref.nombre) : '');
+
+      toggleSalaTipoFields();
       document.getElementById('modal-new-sala').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function getSalaTipoSeleccionado() {
+      const r = document.querySelector('input[name="sala-tipo"]:checked');
+      return r ? r.value : 'exterior';
+    }
+
+    function toggleSalaTipoFields() {
+      const tipo = getSalaTipoSeleccionado();
+      document.getElementById('sala-fields-exterior').classList.toggle('hidden', tipo !== 'exterior');
+      document.getElementById('sala-fields-interior').classList.toggle('hidden', tipo !== 'interior');
+    }
+
+    function setSalaLocation(lat, lon, nombre) {
+      document.getElementById('sala-lat').value = lat ?? '';
+      document.getElementById('sala-lon').value = lon ?? '';
+      document.getElementById('sala-ubic-nombre').value = nombre || '';
+      document.getElementById('sala-ubic-actual').textContent = lat != null && lat !== ''
+        ? `📍 ${nombre || 'Ubicación'} (${Number(lat).toFixed(3)}, ${Number(lon).toFixed(3)})`
+        : 'Sin ubicación elegida';
+    }
+
+    async function searchSalaLocation() {
+      const q = document.getElementById('sala-ubic-buscar').value.trim();
+      const out = document.getElementById('sala-ubic-resultados');
+      if (q.length < 2) { showToast('Escribí el nombre de una ciudad o localidad', 'info'); return; }
+      out.innerHTML = '<p class="text-[11px] text-slate-400">Buscando…</p>';
+      try {
+        const res = await HashishiRiego.geocode(q);
+        if (!res.length) { out.innerHTML = '<p class="text-[11px] text-amber-300">No se encontró. Probá con otro nombre.</p>'; return; }
+        out.innerHTML = res.map((r, i) => `
+          <button type="button" data-i="${i}" class="w-full text-left text-xs px-3 py-2 rounded-lg bg-slate-900 hover:bg-sky-500/15 border border-slate-800 text-slate-200 cursor-pointer">${esc(r.nombre)}</button>
+        `).join('');
+        out.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            const r = res[Number(btn.dataset.i)];
+            setSalaLocation(r.lat, r.lon, r.nombre);
+            out.innerHTML = '';
+          };
+        });
+      } catch (err) {
+        out.innerHTML = '<p class="text-[11px] text-amber-300">Sin conexión para buscar. Probá con "Usar mi ubicación".</p>';
+      }
+    }
+
+    function useMyLocationForSala() {
+      if (!navigator.geolocation) { showToast('Este dispositivo no permite obtener la ubicación', 'warning'); return; }
+      document.getElementById('sala-ubic-actual').textContent = 'Obteniendo ubicación…';
+      navigator.geolocation.getCurrentPosition(
+        pos => setSalaLocation(Number(pos.coords.latitude.toFixed(4)), Number(pos.coords.longitude.toFixed(4)), 'Mi ubicación'),
+        () => { setSalaLocation(null, null, ''); showToast('No se pudo obtener la ubicación (permiso denegado o sin GPS). Buscala por nombre.', 'warning'); },
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }
+      );
     }
 
     function createNewSala(e) {
       e.preventDefault();
+      const editId = document.getElementById('edit-sala-id').value;
+      const tipoEspacio = getSalaTipoSeleccionado();
       const nombre = document.getElementById('new-sala-nombre').value.trim();
       const ambiente = document.getElementById('new-sala-ambiente').value.trim();
       const fotoperiodo = document.getElementById('new-sala-luz').value.trim();
+      const latRaw = document.getElementById('sala-lat').value;
+      const lonRaw = document.getElementById('sala-lon').value;
+      const lat = latRaw === '' ? null : Number(latRaw);
+      const lon = lonRaw === '' ? null : Number(lonRaw);
+      const ubicacionNombre = document.getElementById('sala-ubic-nombre').value;
+      const tLect = parseFloat(document.getElementById('sala-lectura-temp').value);
+      const hLect = parseFloat(document.getElementById('sala-lectura-hr').value);
 
-      appState.salas.push({
-        id: 'SALA-' + Date.now(),
+      let sala = editId ? appState.salas.find(s => s.id === editId) : null;
+      if (!sala) {
+        sala = { id: 'SALA-' + Date.now(), temp: null, humedad: null, vpd: null, historialEnv: { labels: [], temp: [], humedad: [], vpd: [] } };
+        appState.salas.push(sala);
+      }
+      Object.assign(sala, {
         nombre,
-        ambiente,
-        fotoperiodo,
-        temp: 24.0,
-        humedad: 58,
-        vpd: 1.25,
-        historialEnv: {
-          labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
-          temp: [23.0, 23.5, 24.0, 24.5, 24.2, 24.0, 23.4],
-          humedad: [60, 59, 58, 57, 58, 58, 60],
-          vpd: [1.12, 1.18, 1.25, 1.32, 1.27, 1.25, 1.16]
-        }
+        ambiente: ambiente || (tipoEspacio === 'exterior' ? 'Exterior' : 'Interior'),
+        fotoperiodo: fotoperiodo || (tipoEspacio === 'exterior' ? 'Solar' : ''),
+        tipoEspacio
       });
 
+      if (tipoEspacio === 'exterior') {
+        sala.lat = lat; sala.lon = lon; sala.ubicacionNombre = ubicacionNombre;
+        if (lat != null) appState.config.ultimaUbicacion = { lat, lon, nombre: ubicacionNombre };
+      } else if (!Number.isNaN(tLect) || !Number.isNaN(hLect)) {
+        // Lectura manual interior: se suma al historial y se calcula el VPD
+        const temp = Number.isNaN(tLect) ? sala.temp : tLect;
+        const hr = Number.isNaN(hLect) ? sala.humedad : hLect;
+        const vpd = (temp != null && hr != null)
+          ? Number((0.6108 * Math.exp(17.27 * temp / (temp + 237.3)) * (1 - hr / 100)).toFixed(2))
+          : null;
+        sala.temp = temp; sala.humedad = hr; sala.vpd = vpd;
+        const h = sala.historialEnv;
+        h.labels.push(getFormattedNow().slice(5)); h.temp.push(temp); h.humedad.push(hr); h.vpd.push(vpd);
+        ['labels', 'temp', 'humedad', 'vpd'].forEach(k => { if (h[k].length > 24) h[k] = h[k].slice(-24); });
+      }
+
       closeModal('modal-new-sala');
-      saveState();
-      showToast(`Sala "${nombre}" agregada al sistema`, 'success');
+      saveState(editId ? `editar sala ${nombre}` : `crear sala ${nombre}`);
+      showToast(editId ? `Sala "${nombre}" actualizada` : `Sala "${nombre}" agregada`, 'success', undoAction());
+      if (tipoEspacio === 'exterior') {
+        if (lat == null) showToast('Elegí la ubicación del espacio para recibir clima y alertas de riego', 'warning');
+        else refreshWeather(false);
+      }
     }
 
-    function openNewProductModal() {
+    function deleteSala(salaId) {
+      const sala = appState.salas.find(s => s.id === salaId);
+      if (!sala) return;
+      const lotesIds = appState.lotes.filter(l => l.salaId === salaId).map(l => l.id);
+      if (lotesIds.length && !confirm(`La sala "${sala.nombre}" tiene ${lotesIds.length} lote(s). ¿Eliminar la sala, sus lotes y su bitácora? Podés deshacerlo.`)) return;
+      appState.salas = appState.salas.filter(s => s.id !== salaId);
+      appState.lotes = appState.lotes.filter(l => l.salaId !== salaId);
+      appState.trazabilidad = appState.trazabilidad.filter(t => !lotesIds.includes(t.loteId));
+      saveState(`eliminar sala ${sala.nombre}`);
+      showToast(`Sala "${sala.nombre}" eliminada`, 'info', undoAction());
+    }
+
+    function openNewProductModal(editProdId = null) {
+      const prod = editProdId && typeof editProdId === 'string' ? appState.productos.find(p => p.id === editProdId) : null;
+      document.getElementById('form-product').reset();
+      document.getElementById('edit-product-id').value = prod ? prod.id : '';
+      document.getElementById('product-modal-title').textContent = prod ? 'Editar producto' : 'Alta de Insumo / Producto';
+      document.getElementById('product-modal-submit').textContent = prod ? 'Guardar cambios' : 'Guardar en Inventario';
+      if (prod) {
+        document.getElementById('prod-sku').value = prod.sku || '';
+        const cat = document.getElementById('prod-cat');
+        if (![...cat.options].some(o => o.value === prod.categoria)) cat.add(new Option(prod.categoria, prod.categoria));
+        cat.value = prod.categoria;
+        document.getElementById('prod-nombre').value = prod.nombre;
+        document.getElementById('prod-marca').value = prod.marca || '';
+        document.getElementById('prod-stock').value = prod.stock;
+        document.getElementById('prod-unidad').value = prod.unidad;
+        document.getElementById('prod-min').value = prod.minimo;
+        document.getElementById('prod-costo').value = prod.costo || 0;
+      }
       document.getElementById('modal-new-product').classList.remove('hidden');
+      lucide.createIcons();
     }
 
     function createNewProduct(e) {
       e.preventDefault();
-      appState.productos.unshift({
-        id: 'PROD-' + Date.now(),
+      const editId = document.getElementById('edit-product-id').value;
+      const datos = {
         sku: document.getElementById('prod-sku').value.trim(),
         nombre: document.getElementById('prod-nombre').value.trim(),
         marca: document.getElementById('prod-marca').value.trim(),
         categoria: document.getElementById('prod-cat').value,
-        stock: parseFloat(document.getElementById('prod-stock').value),
+        stock: parseFloat(document.getElementById('prod-stock').value) || 0,
         unidad: document.getElementById('prod-unidad').value,
-        minimo: parseFloat(document.getElementById('prod-min').value),
-        costo: parseFloat(document.getElementById('prod-costo').value)
-      });
-
+        minimo: parseFloat(document.getElementById('prod-min').value) || 0,
+        costo: parseFloat(document.getElementById('prod-costo').value) || 0
+      };
+      if (editId) {
+        const prod = appState.productos.find(p => p.id === editId);
+        if (!prod) return;
+        Object.assign(prod, datos);
+        closeModal('modal-new-product');
+        saveState(`editar producto ${datos.nombre}`);
+        showToast(`Producto "${datos.nombre}" actualizado`, 'success', undoAction());
+        return;
+      }
+      appState.productos.unshift(Object.assign({ id: 'PROD-' + Date.now() }, datos));
       closeModal('modal-new-product');
-      saveState();
-      showToast('Producto dado de alta en inventario', 'success');
+      saveState(`alta de producto ${datos.nombre}`);
+      showToast('Producto dado de alta en inventario', 'success', undoAction());
     }
 
     // ==================== UTILIDADES & EXPORTACIÓN ====================
@@ -2920,28 +3365,46 @@
     }
 
     function buildLiveSystemContextSummary() {
-      const salasInfo = appState.salas.map(s =>
-        `- ${s.nombre} (${s.ambiente}, luz ${s.fotoperiodo}): Temp ${s.temp}°C, HR ${s.humedad}%, VPD ${s.vpd} kPa`
-      ).join('\n');
+      const salasInfo = salasConClima().map(s =>
+        `- ${s.nombre} (${s.tipoEspacio === 'exterior' ? 'EXTERIOR' + (s.ubicacionNombre ? ' en ' + s.ubicacionNombre : '') : 'interior'}, ${s.ambiente || ''}, luz ${s.fotoperiodo || '-'}): Temp ${s.temp ?? 'N/A'}°C, HR ${s.humedad ?? 'N/A'}%, VPD ${s.vpd ?? 'N/A'} kPa`
+      ).join('\n') || '- (sin salas cargadas)';
 
       const lotesInfo = appState.lotes.map(l => {
         const sala = appState.salas.find(s => s.id === l.salaId);
-        return `- [${l.id}] ${l.nombre} (${l.tipo}, ${l.sistema}) en ${sala ? sala.nombre : l.salaId}: Etapa ${l.etapa}, ${l.cantidad} u., Último pH: ${l.ultimoPh ?? 'N/A'}, Última EC: ${l.ultimoEc ?? 'N/A'}`;
-      }).join('\n');
+        const riego = riegoResultados.find(r => r.loteId === l.id && r.esExterior);
+        return `- [${l.id}] ${l.nombre} (${l.tipo}, ${l.sistema}, ${l.contenedor === 'suelo' ? 'suelo' : 'maceta ' + (l.macetaLitros || '?') + ' L'}) en ${sala ? sala.nombre : l.salaId}: Etapa ${l.etapa}, ${l.cantidad} u., Último pH: ${l.ultimoPh ?? 'N/A'}, Última EC: ${l.ultimoEc ?? 'N/A'}${riego ? `, RIEGO: ${riego.etiqueta} (${riego.motivo}; ${riego.recomendacion})` : ''}`;
+      }).join('\n') || '- (sin lotes cargados)';
 
       const stockInfo = appState.productos.map(p =>
         `- [${p.sku}] ${p.nombre} (${p.categoria}): ${p.stock} ${p.unidad} (Mínimo: ${p.minimo} ${p.unidad}) ${Number(p.stock) <= Number(p.minimo) ? '[ALERTA STOCK BAJO]' : ''}`
-      ).join('\n');
+      ).join('\n') || '- (sin productos cargados)';
 
-      const recentLogs = appState.trazabilidad.slice(0, 6).map(t =>
+      const recentLogs = appState.trazabilidad.slice(0, 8).map(t =>
         `- ${t.fecha} | ${t.loteId} (${t.loteNombre}): ${t.tipo} - ${t.detalle}`
-      ).join('\n');
+      ).join('\n') || '- (sin registros)';
 
       return `DATOS EN TIEMPO REAL DEL SISTEMA HASHISHI GROW:\n\nSALAS:\n${salasInfo}\n\nLOTES ACTIVOS:\n${lotesInfo}\n\nINVENTARIO:\n${stockInfo}\n\nÚLTIMOS EVENTOS DE TRAZABILIDAD:\n${recentLogs}`;
     }
 
     function generateSmartLocalFallback(query) {
       const q = query.toLowerCase();
+
+      // 0. Riego y clima de exterior
+      if (/(riego|regar|regu|agua|lluvia|llueve|clima|pron[oó]stico|seca)/.test(q)) {
+        const ext = riegoResultados.filter(r => r.esExterior);
+        if (!ext.length) {
+          return 'No tenés lotes en espacios de **exterior** con ubicación configurada. Creá un espacio exterior (Salas → Nueva Sala → Exterior) y elegí la ubicación para que calcule el riego con el clima.';
+        }
+        const orden = { alta: 0, media: 1, baja: 2, na: 3 };
+        const lista = ext.slice().sort((a, b) => orden[a.nivel] - orden[b.nivel])
+          .map(r => `• **${r.loteNombre}** (${r.salaNombre}): **${r.etiqueta}** — ${r.recomendacion || r.motivo}`).join('\n');
+        const climas = appState.salas.filter(s => s.tipoEspacio === 'exterior' && s.lat != null).map(s => {
+          const w = weatherByKey[HashishiRiego.locationKey(s.lat, s.lon)];
+          const hoy = HashishiRiego.pronosticoDiario(w)[0];
+          return hoy ? `• **${s.nombre}**: hoy ${hoy.estado.toLowerCase()}, ${hoy.tmin}–${hoy.tmax}°C, lluvia ${hoy.lluvia} mm (${hoy.probLluvia}%)` : null;
+        }).filter(Boolean).join('\n');
+        return `**Estado de riego de exterior:**\n${lista}${climas ? `\n\n**Clima de hoy:**\n${climas}` : ''}`;
+      }
 
       // 1. Consulta de Stock / Insumos
       if (q.includes('stock') || q.includes('insumo') || q.includes('fertilizante') || q.includes('queda') || q.includes('agotar')) {
@@ -2955,11 +3418,12 @@
 
       // 2. Consulta de Salas / VPD / Temperatura / Humedad
       if (q.includes('vpd') || q.includes('sala') || q.includes('temperatura') || q.includes('humedad') || q.includes('ambiente')) {
-        const resumenSalas = appState.salas.map(s => {
+        const resumenSalas = salasConClima().map(s => {
           let diag = 'Rango estable';
-          if (s.nombre.toLowerCase().includes('flora') && (s.vpd < 1.1 || s.vpd > 1.6)) diag = 'Revisar extracción/humidificación para sostener 1.2–1.5 kPa';
-          if (s.nombre.toLowerCase().includes('hongos') && s.humedad < 85) diag = 'Subir nebulización (>85% HR ideal para fructificación)';
-          return `• **${s.nombre}**: Temp **${s.temp}°C** | HR **${s.humedad}%** | VPD **${s.vpd} kPa** — *${diag}*`;
+          if (s.vpd == null) diag = s.tipoEspacio === 'exterior' ? 'Sin datos de clima (configurá la ubicación)' : 'Sin lecturas cargadas';
+          else if (s.vpd > 1.8) diag = 'Aire muy seco: alta demanda de agua';
+          else if (s.vpd < 0.4) diag = 'Aire muy húmedo: vigilar hongos';
+          return `• **${s.nombre}**: Temp **${s.temp ?? 'N/A'}°C** | HR **${s.humedad ?? 'N/A'}%** | VPD **${s.vpd ?? 'N/A'} kPa** — *${diag}*`;
         }).join('\n');
         return `**Telemetría actual de tus ${appState.salas.length} salas:**\n${resumenSalas}`;
       }
@@ -2981,14 +3445,14 @@
 
       // 4. Conocimiento Agronómico (Plagas, Carencias, Parámetros)
       if (q.includes('trip') || q.includes('plaga') || q.includes('botrytis') || q.includes('hongo') || q.includes('araña')) {
-        return `**Protocolo preventivo y de control integrado:**\n• **Trips / Araña roja (Vegetativo):** Aplicá **Jabón Potásico + Aceite de Neem** vía foliar al apagarse las luces (tenés stock disponible en inventario) y reforzá con depredadores biológicos (*Amblyseius swirskii*).\n• **Botrytis / Oídio en Flora:** Evitá pulverizar flores. Mantené el **VPD entre 1.3 y 1.5 kPa**, humedad debajo del **52%** y buena circulación de aire entre copas.`;
+        return `**Protocolo preventivo y de control integrado:**\n• **Trips / Araña roja (Vegetativo):** Aplicá **Jabón Potásico + Aceite de Neem** vía foliar al apagarse las luces (revisá si tenés en stock) y reforzá con depredadores biológicos (*Amblyseius swirskii*).\n• **Botrytis / Oídio en Flora:** Evitá pulverizar flores. Mantené el **VPD entre 1.3 y 1.5 kPa**, humedad debajo del **52%** y buena circulación de aire entre copas.`;
       }
 
       if (q.includes('calcio') || q.includes('magnesio') || q.includes('calmag') || q.includes('carencia') || q.includes('óptimo') || q.includes('parametro')) {
-        return `**Guía rápida de parámetros objetivos por sistema:**\n• **Cannabis Sustrato / Living Soil:** pH **6.2–6.5** | EC **1.0–1.6 mS** | VPD Veg **0.9–1.1 kPa** / Flora **1.2–1.5 kPa**.\n• **Coco / Hidroponía NFT:** pH **5.7–6.0** | EC **1.2–2.0 mS** (requiere suplementación base de **CalMag**, recordá que tenés *CalMag Pro* en stock bajo).\n• **Hongos Gourmet (Melena de León):** Temp **18–21°C** | Humedad **85–92%** | Intercambio de aire fresco constante.`;
+        return `**Guía rápida de parámetros objetivos por sistema:**\n• **Cannabis Sustrato / Living Soil:** pH **6.2–6.5** | EC **1.0–1.6 mS** | VPD Veg **0.9–1.1 kPa** / Flora **1.2–1.5 kPa**.\n• **Coco / Hidroponía NFT:** pH **5.7–6.0** | EC **1.2–2.0 mS** (requiere suplementación base de **CalMag**).\n• **Hongos Gourmet (Melena de León):** Temp **18–21°C** | Humedad **85–92%** | Intercambio de aire fresco constante.`;
       }
 
-      return `Analicé el estado actual de **Hashishi Grow** (${appState.lotes.length} lotes en ${appState.salas.length} salas y ${appState.productos.length} productos en stock).\n\nPodés consultarme puntualmente sobre:\n• El estado de **VPD, temperatura o humedad** de cualquier sala.\n• El **pH, EC o historial** de un lote específico (ej. *Gorilla Glue*, *Tropicanna*, *Hidroponía* o *Melena de León*).\n• **Alertas de stock** o recomendaciones técnicas sobre nutrición y plagas.`;
+      return `Analicé el estado actual de **Hashishi Grow** (${appState.lotes.length} lotes en ${appState.salas.length} salas y ${appState.productos.length} productos en stock).\n\nPodés consultarme puntualmente sobre:\n• Qué lotes de **exterior hay que regar** y el clima.\n• El estado de **VPD, temperatura o humedad** de cualquier sala.\n• El **pH, EC o historial** de un lote específico (nombrándolo o con su código).\n• **Alertas de stock** o recomendaciones técnicas sobre nutrición y plagas.`;
     }
 
     async function queryGeminiAssistant(userQuestion) {
@@ -3064,13 +3528,297 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
     }
 
     function refreshAllUI() {
+      riegoResultados = window.HashishiRiego ? HashishiRiego.evaluarTodo(appState, weatherByKey) : [];
+      updateRiegoBadges();
       updateLoginPreviewCards();
+      updateUndoButtons();
+      if (!activeOperator) { lucide.createIcons(); return; }
       renderDashboard();
       renderSalasYLotes();
       renderTrazabilidad();
       renderStock();
+      renderRiego();
       renderAiChat();
       lucide.createIcons();
+    }
+
+    // ==================== CLIMA (OPEN-METEO) & ALERTAS DE RIEGO ====================
+    function loadWeatherCache() {
+      try { return JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+
+    function saveWeatherCache() {
+      try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(weatherByKey)); } catch (e) { /* sin espacio: se vuelve a pedir */ }
+    }
+
+    async function refreshWeather(force = false) {
+      if (!window.HashishiRiego || weatherLoading) return;
+      const ubicaciones = {};
+      appState.salas.forEach(s => {
+        if (s.tipoEspacio === 'exterior' && s.lat != null) ubicaciones[HashishiRiego.locationKey(s.lat, s.lon)] = s;
+      });
+      // Quitar del caché ubicaciones que ya no se usan
+      Object.keys(weatherByKey).forEach(k => { if (!ubicaciones[k]) delete weatherByKey[k]; });
+
+      const pendientes = Object.entries(ubicaciones).filter(([k]) => force || !HashishiRiego.isFresh(weatherByKey[k]));
+      if (pendientes.length) {
+        weatherLoading = true;
+        updateRiegoHeader();
+        await Promise.all(pendientes.map(async ([k, s]) => {
+          try {
+            weatherByKey[k] = await HashishiRiego.fetchWeather(s.lat, s.lon);
+            delete weatherErrors[k];
+          } catch (err) {
+            weatherErrors[k] = navigator.onLine === false ? 'Sin conexión' : 'No se pudo obtener el clima';
+          }
+        }));
+        weatherLoading = false;
+        lastWeatherUpdate = Date.now();
+        saveWeatherCache();
+        if (force) {
+          const errores = Object.keys(weatherErrors).length;
+          showToast(errores ? 'Algunas ubicaciones no se pudieron actualizar' : 'Clima actualizado', errores ? 'warning' : 'success');
+        }
+      }
+      refreshAllUI();
+      checkRiegoAlerts();
+    }
+
+    function updateRiegoBadges() {
+      const urg = riegoResultados.filter(r => r.esExterior && r.nivel === 'alta').length;
+      const b = document.getElementById('badge-riego-alert');
+      const m = document.getElementById('badge-riego-mobile');
+      if (b) { b.textContent = urg; b.classList.toggle('hidden', urg === 0); }
+      if (m) m.classList.toggle('hidden', urg === 0);
+    }
+
+    function updateRiegoHeader() {
+      const label = document.getElementById('riego-updated-label');
+      if (label) {
+        const fechas = Object.values(weatherByKey).map(w => w._fetchedAt).filter(Boolean);
+        const ultima = fechas.length ? new Date(Math.max(...fechas)) : null;
+        label.textContent = weatherLoading ? 'Actualizando clima…'
+          : ultima ? `Clima actualizado: ${ultima.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}` : '';
+      }
+      const notifLabel = document.getElementById('notif-enable-label');
+      const notifBtn = document.getElementById('btn-notif-enable');
+      if (notifLabel && notifBtn) {
+        const on = notificationsActive();
+        notifLabel.textContent = on ? 'Notificaciones activas' : 'Activar notificaciones';
+        notifBtn.className = on
+          ? 'text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer'
+          : 'text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer';
+      }
+    }
+
+    function riegoRowHTML(r, compacto) {
+      const colores = riegoBadgeClass(r.nivel);
+      const boton = (r.nivel === 'alta' || r.nivel === 'media' || r.sinRegistro) && r.nivel !== 'na'
+        ? `<button onclick="registerQuickRiego('${r.loteId}', ${r.litrosTotales || 0})" class="shrink-0 text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"><i data-lucide="droplet" class="w-3.5 h-3.5"></i> Ya regué${r.litrosTotales ? ' ' + r.litrosTotales + ' L' : ''}</button>`
+        : '';
+      return `
+        <div class="p-3 rounded-xl border ${colores} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wide">${esc(r.etiqueta)}</span>
+              ${compacto ? `<span class="text-xs font-semibold text-white">${esc(r.loteNombre)}</span><span class="text-[11px] text-slate-400">${esc(r.salaNombre)}</span>` : ''}
+            </div>
+            <p class="text-xs text-slate-200">${esc(r.recomendacion || r.motivo)}</p>
+            ${r.recomendacion ? `<p class="text-[11px] text-slate-400">${esc(r.motivo)}</p>` : ''}
+          </div>
+          ${boton}
+        </div>`;
+    }
+
+    function registerQuickRiego(loteId, litrosSugeridos) {
+      const lote = appState.lotes.find(l => l.id === loteId);
+      if (!lote) return;
+      const resp = prompt(`¿Cuántos litros regaste en total en "${lote.nombre}"?`, litrosSugeridos ? String(litrosSugeridos) : '');
+      if (resp === null) return;
+      const litros = parseFloat(String(resp).replace(',', '.'));
+      appState.trazabilidad.unshift({
+        id: newLogId(),
+        fecha: getFormattedNow(),
+        loteId: lote.id,
+        loteNombre: lote.nombre,
+        tipo: 'Riego / Nutrición',
+        detalle: litros > 0 ? `Riego ${litros} L` : 'Riego registrado',
+        esRiego: true,
+        litros: litros > 0 ? litros : null,
+        insumoId: null,
+        insumoNombre: null,
+        cantidadInsumo: 0,
+        unidadInsumo: '',
+        origenRegistro: 'Alerta de riego'
+      });
+      saveState(`riego en ${lote.nombre}`);
+      if (currentDetailLoteId === lote.id && !document.getElementById('modal-lote-detail').classList.contains('hidden')) openLoteDetail(lote.id);
+      showToast(`Riego registrado en ${lote.nombre}`, 'success', undoAction());
+    }
+
+    function renderRiego() {
+      updateRiegoHeader();
+      const cont = document.getElementById('riego-content');
+      if (!cont) return;
+      const exteriores = appState.salas.filter(s => s.tipoEspacio === 'exterior');
+      if (exteriores.length === 0) {
+        cont.innerHTML = `
+          <div class="text-center py-14 px-4 bg-slate-900/60 border border-dashed border-slate-700 rounded-2xl space-y-3">
+            <i data-lucide="sun" class="w-8 h-8 text-amber-400 mx-auto"></i>
+            <p class="text-sm text-slate-300 font-medium">No hay espacios de exterior</p>
+            <p class="text-xs text-slate-500">Creá un espacio de exterior con su ubicación para recibir clima y alertas de riego.</p>
+            <button onclick="openNewSalaModal('exterior')" class="inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i> Crear espacio exterior</button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      cont.innerHTML = exteriores.map(sala => {
+        const key = sala.lat != null ? HashishiRiego.locationKey(sala.lat, sala.lon) : null;
+        const w = key ? weatherByKey[key] : null;
+        const actual = HashishiRiego.resumenActual(w);
+        const dias = HashishiRiego.pronosticoDiario(w);
+        const lotes = appState.lotes.filter(l => l.salaId === sala.id);
+        const resultados = riegoResultados.filter(r => lotes.some(l => l.id === r.loteId))
+          .sort((a, b) => HashishiRiego.NIVELES[b.nivel].orden - HashishiRiego.NIVELES[a.nivel].orden);
+        const error = key ? weatherErrors[key] : null;
+        const nombresDia = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+        return `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 bg-slate-925 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="sun" class="w-4 h-4 text-amber-400"></i>${esc(sala.nombre)}</h3>
+                <p class="text-xs text-slate-400">${sala.lat != null ? '📍 ' + esc(sala.ubicacionNombre || `${sala.lat}, ${sala.lon}`) : 'Sin ubicación configurada'}</p>
+              </div>
+              <button onclick="openNewSalaModal(null, '${sala.id}')" class="self-start sm:self-auto text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ${sala.lat != null ? 'Cambiar ubicación' : 'Configurar ubicación'}</button>
+            </div>
+            <div class="p-4 sm:p-5 space-y-5">
+              ${sala.lat == null ? `<p class="text-xs text-amber-300">Configurá la ubicación para obtener el clima.</p>` : !w ? `<p class="text-xs text-slate-400">${error ? esc(error) + '. Reintentá con "Actualizar clima".' : 'Cargando clima…'}</p>` : `
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div class="col-span-2 sm:col-span-1 bg-slate-950 border border-slate-800 rounded-xl p-3">
+                    <span class="text-[10px] text-slate-400 block">Ahora</span>
+                    <span class="text-sm font-semibold text-white">${esc(actual.estado || '—')}</span>
+                  </div>
+                  <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Temperatura</span><span class="text-base font-bold font-mono text-amber-400">${fmtNum(actual.temp, '°C')}</span></div>
+                  <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Humedad</span><span class="text-base font-bold font-mono text-sky-400">${fmtNum(actual.humedad, '%')}</span></div>
+                  <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">VPD</span><span class="text-base font-bold font-mono text-emerald-400">${fmtNum(actual.vpd, ' kPa')}</span></div>
+                  <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Viento</span><span class="text-base font-bold font-mono text-slate-200">${fmtNum(actual.viento, ' km/h')}</span></div>
+                </div>
+                <div class="grid grid-cols-5 gap-2">
+                  ${dias.map((d, i) => {
+                    const dt = new Date(d.fecha + 'T12:00:00');
+                    return `
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2 text-center space-y-0.5">
+                      <span class="text-[10px] font-semibold text-slate-300 block">${i === 0 ? 'Hoy' : nombresDia[dt.getDay()]}</span>
+                      <span class="text-[10px] text-slate-500 block truncate" title="${esc(d.estado)}">${esc(d.estado)}</span>
+                      <span class="text-xs font-mono text-white block">${fmtNum(d.tmax, '°')}/<span class="text-slate-400">${fmtNum(d.tmin, '°')}</span></span>
+                      <span class="text-[10px] font-mono ${d.lluvia > 0 ? 'text-sky-300' : 'text-slate-500'} block">💧 ${fmtNum(d.lluvia, ' mm')} · ${d.probLluvia}%</span>
+                      <span class="text-[10px] font-mono text-amber-300/80 block" title="Evapotranspiración de referencia">ET0 ${fmtNum(d.et0, ' mm')}</span>
+                    </div>`;
+                  }).join('')}
+                </div>
+              `}
+              <div class="space-y-2">
+                <h4 class="text-xs font-mono uppercase tracking-wider text-slate-400">Riego por lote</h4>
+                ${lotes.length === 0
+                  ? `<p class="text-xs text-slate-500">Sin lotes en este espacio. <button onclick="openNewLoteModal('${sala.id}')" class="text-emerald-400 hover:underline cursor-pointer">Agregar lote</button></p>`
+                  : resultados.map(r => `
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2 text-xs">
+                        <button onclick="openLoteDetail('${r.loteId}')" class="font-semibold text-white hover:text-emerald-300 cursor-pointer">${esc(r.loteNombre)}</button>
+                        <span class="font-mono text-[10px] text-slate-500">${esc(r.loteId)}</span>
+                      </div>
+                      ${riegoRowHTML(r, false)}
+                    </div>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // ---------- Notificaciones ----------
+    function notificationsActive() {
+      return localStorage.getItem(NOTIF_ON_KEY) === '1' && 'Notification' in window && Notification.permission === 'granted';
+    }
+
+    async function enableNotifications() {
+      if (!('Notification' in window)) {
+        showToast('Este navegador no soporta notificaciones. En iPhone, instalá la app (Agregar a inicio) y abrila desde el ícono.', 'warning');
+        return false;
+      }
+      let perm = Notification.permission;
+      if (perm === 'default') perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        showToast('Las notificaciones están bloqueadas. Habilitalas en la configuración del sitio del navegador.', 'warning');
+        return false;
+      }
+      localStorage.setItem(NOTIF_ON_KEY, '1');
+      syncStateToServiceWorker();
+      registerPeriodicRiegoCheck();
+      updateRiegoHeader();
+      refreshAllUI();
+      showToast('Notificaciones de riego activadas', 'success');
+      checkRiegoAlerts();
+      return true;
+    }
+
+    async function showLocalNotification(title, body, tag) {
+      const opts = { body, tag, icon: 'icons/icon.svg', badge: 'icons/icon.svg', renotify: true, data: { url: './#riego' } };
+      try {
+        const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+        if (reg) { await reg.showNotification(title, opts); return; }
+      } catch (e) { /* seguimos con Notification */ }
+      try { new Notification(title, opts); } catch (e) { showToast(`${title}: ${body}`, 'danger'); }
+    }
+
+    async function testNotification() {
+      if (!notificationsActive()) {
+        const ok = await enableNotifications();
+        if (!ok) return;
+      }
+      const urg = riegoResultados.filter(r => r.esExterior && r.nivel === 'alta').length;
+      const pronto = riegoResultados.filter(r => r.esExterior && r.nivel === 'media').length;
+      await showLocalNotification(
+        '💧 Prueba de alerta de riego',
+        `Así vas a recibir los avisos. Estado actual: ${urg} urgente(s), ${pronto} pronto.`,
+        'hashishi-test'
+      );
+      showToast('Notificación de prueba enviada', 'info');
+    }
+
+    async function checkRiegoAlerts() {
+      if (!window.HashishiRiego) return;
+      const exteriores = riegoResultados.filter(r => r.esExterior);
+      let log = {};
+      try { log = JSON.parse(localStorage.getItem(NOTIF_LOG_KEY) || '{}'); } catch (e) { log = {}; }
+      const { nuevas, registro } = HashishiRiego.alertasANotificar(exteriores, log);
+      localStorage.setItem(NOTIF_LOG_KEY, JSON.stringify(registro));
+      for (const r of nuevas) {
+        const { titulo, cuerpo } = HashishiRiego.textoNotificacion(r);
+        if (notificationsActive()) await showLocalNotification(titulo, cuerpo, 'riego-' + r.loteId);
+        if (activeOperator && document.visibilityState === 'visible') showToast(`${titulo}. ${r.recomendacion}`, r.nivel === 'alta' ? 'danger' : 'warning');
+      }
+    }
+
+    // Copia de datos para que el service worker pueda revisar el riego con la app cerrada.
+    function syncStateToServiceWorker() {
+      if (!('caches' in window)) return;
+      const payload = JSON.stringify({ state: appState, notifOn: localStorage.getItem(NOTIF_ON_KEY) === '1' });
+      caches.open(SW_DATA_CACHE)
+        .then(c => c.put('./__hashishi-state.json', new Response(payload, { headers: { 'Content-Type': 'application/json' } })))
+        .catch(() => {});
+    }
+
+    async function registerPeriodicRiegoCheck() {
+      try {
+        const reg = await navigator.serviceWorker?.ready;
+        if (!reg || !('periodicSync' in reg)) return;
+        const status = await navigator.permissions.query({ name: 'periodic-background-sync' });
+        if (status.state !== 'granted') return;
+        await reg.periodicSync.register('riego-check', { minInterval: 60 * 60 * 1000 });
+      } catch (e) { /* no soportado: las alertas se revisan con la app abierta */ }
     }
 
     window.onload = function () {
@@ -3086,6 +3834,16 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
         setAppTheme('light');
         lucide.createIcons();
       }
+      if (activeOperator && location.hash === '#riego') switchTab('riego');
+
+      // Clima y alertas de riego: al abrir, cada 10 min y al volver a la app
+      syncStateToServiceWorker();
+      refreshWeather(false);
+      setInterval(() => refreshWeather(false), 10 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshWeather(false);
+      });
+      if (localStorage.getItem(NOTIF_ON_KEY) === '1') registerPeriodicRiegoCheck();
     };
   </script>
 </body>

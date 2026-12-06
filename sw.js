@@ -1,13 +1,17 @@
-// Service worker de Hashishi Grow: permite instalar la app y usarla sin conexión.
+// Service worker de Hashishi Grow: instalación, modo offline y alertas de riego.
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'hashishi-grow-v1';
+const CACHE_VERSION = 'hashishi-grow-v2';
+const DATA_CACHE = 'hashishi-data'; // copia de los datos para revisar el riego en segundo plano
 const APP_SHELL = [
   './',
   './index.html',
+  './riego.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-maskable.svg'
 ];
+
+importScripts('./riego.js');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -18,29 +22,38 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION && k !== DATA_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
+
+// Servicios que nunca se cachean (siempre datos frescos)
+const NO_CACHE_HOSTS = [
+  'generativelanguage.googleapis.com',
+  'api.open-meteo.com',
+  'geocoding-api.open-meteo.com'
+];
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (NO_CACHE_HOSTS.includes(url.hostname)) return;
+  if (url.pathname.endsWith('/__hashishi-state.json')) return;
 
-  // Nunca cachear llamadas a la API de Gemini.
-  if (url.hostname === 'generativelanguage.googleapis.com') return;
-
-  // Páginas de la app: primero red (para recibir actualizaciones), si falla, caché.
-  if (request.mode === 'navigate') {
+  // Página y motor de riego: primero red (para recibir actualizaciones), si falla, caché.
+  if (request.mode === 'navigate' || url.pathname.endsWith('/riego.js')) {
+    const cacheKey = request.mode === 'navigate' ? './index.html' : request;
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put('./index.html', copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(cacheKey, copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(cacheKey))
     );
     return;
   }
@@ -56,6 +69,64 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       });
+    })
+  );
+});
+
+// ---------- Alertas de riego en segundo plano ----------
+// Chrome/Android con la app instalada puede despertar al service worker periódicamente.
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'riego-check') event.waitUntil(revisarRiegoEnSegundoPlano());
+});
+
+async function revisarRiegoEnSegundoPlano() {
+  const R = self.HashishiRiego;
+  const cache = await caches.open(DATA_CACHE);
+  const res = await cache.match('./__hashishi-state.json');
+  if (!res) return;
+  const { state, notifOn } = await res.json();
+  if (!notifOn || !state) return;
+
+  const weatherByKey = {};
+  for (const sala of state.salas || []) {
+    if (sala.tipoEspacio !== 'exterior' || sala.lat == null) continue;
+    const key = R.locationKey(sala.lat, sala.lon);
+    if (weatherByKey[key]) continue;
+    try { weatherByKey[key] = await R.fetchWeather(sala.lat, sala.lon); } catch (e) { /* sin conexión */ }
+  }
+
+  const resultados = R.evaluarTodo(state, weatherByKey).filter((r) => r.esExterior);
+  const logRes = await cache.match('./__hashishi-notif-log.json');
+  const logPrevio = logRes ? await logRes.json() : {};
+  const { nuevas, registro } = R.alertasANotificar(resultados, logPrevio);
+  await cache.put('./__hashishi-notif-log.json', new Response(JSON.stringify(registro), { headers: { 'Content-Type': 'application/json' } }));
+
+  for (const r of nuevas) {
+    const { titulo, cuerpo } = R.textoNotificacion(r);
+    await self.registration.showNotification(titulo, {
+      body: cuerpo,
+      tag: 'riego-' + r.loteId,
+      icon: 'icons/icon.svg',
+      badge: 'icons/icon.svg',
+      renotify: true,
+      data: { url: './#riego' }
+    });
+  }
+}
+
+// Al tocar una notificación: abrir (o enfocar) la app en Clima & Riego.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) {
+          if ('navigate' in client) client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
     })
   );
 });

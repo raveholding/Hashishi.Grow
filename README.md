@@ -6,9 +6,14 @@ Es una app web de un solo archivo (`index.html`), sin build, que se puede instal
 
 ## Funciones
 
-- **Acceso del equipo con PIN** (PIN demo: `4200`, se cambia desde *Config. PIN*).
-- **Dashboard** con telemetría de salas (temperatura, humedad, VPD) y gráficos.
-- **Salas y lotes**: cannabis, hidroponía NFT, hongos gourmet; pH/EC, etapa, origen, pesos.
+- **Acceso del equipo con PIN** (PIN inicial: `4200`, se cambia desde *Config. PIN*).
+- **App en limpio**: arranca sin datos; todo se carga desde la app.
+- **Agregar, editar y eliminar** salas, lotes, productos y registros de bitácora.
+- **Deshacer / Rehacer** cualquier cambio (botones arriba, o Ctrl+Z / Ctrl+Y). Al eliminar un registro que consumió insumos, se devuelven al stock.
+- **Clima & Riego de exterior** con [Open-Meteo](https://open-meteo.com) (gratis, sin clave): clima actual, pronóstico de 5 días y nivel de riego por lote (**urgente / pronto / sin urgencia**) con litros recomendados.
+- **Notificaciones de riego** (con botón para probarlas).
+- **Dashboard** con telemetría (exterior: clima real; interior: lecturas que cargues) y gráficos.
+- **Salas y lotes**: exterior o interior, maceta (litros) o suelo directo; pH/EC, etapa, origen, pesos.
 - **Trazabilidad**: línea de tiempo de labores por lote, con descuento automático de stock.
 - **Stock** de insumos con alertas de reposición.
 - **Etiquetas QR** y escaneo simulado.
@@ -24,6 +29,23 @@ Es una app web de un solo archivo (`index.html`), sin build, que se puede instal
 
 En la pestaña **Asistente IA**, tocá **API Gemini** y pegá tu clave de [Google AI Studio](https://aistudio.google.com/apikey). La clave queda guardada solo en ese navegador (`localStorage`), nunca en el repositorio. Si la dejás vacía, el asistente usa las respuestas locales.
 
+## Riego de exterior: cómo funciona
+
+1. Creá un espacio **Exterior** y elegí su ubicación (buscando la ciudad o con "usar mi ubicación").
+2. Cargá los lotes indicando **maceta (litros)** o **suelo directo** y la etapa.
+3. Registrá cada riego (desde la ficha del lote, por voz, o con el botón **"Ya regué"** de la alerta).
+
+Con la evapotranspiración (ET0) y la lluvia de Open-Meteo, la app estima cuánta agua consumió cada lote desde el último riego:
+
+- consumo = ET0 × coeficiente de la etapa × superficie de la planta, menos la lluvia captada;
+- agua disponible = 25 % del volumen de la maceta, o 30 mm de suelo bajo la planta;
+- **Urgente**: consumió 75 % o más (o 55 % con máxima de 33 °C o más). **Pronto**: 45–75 %, o se va a secar en las próximas 24 h. **Sin urgencia**: menos de 45 %;
+- si se espera lluvia suficiente (≥70 % de probabilidad) y la planta todavía tiene reserva, baja un nivel.
+
+Es una estimación: tocar la tierra sigue siendo la mejor medición.
+
+**Notificaciones:** tocá *Activar notificaciones* en Clima & Riego. Se revisa cada 10 minutos con la app abierta o en segundo plano, y avisa al pasar a "pronto" o "urgente" (sin repetir el mismo aviso por 6 h). Con la app **cerrada**, solo funciona en Chrome/Android con la app instalada y la sincronización periódica habilitada por el navegador; en iPhone hay que instalarla (Agregar a inicio). Para avisos garantizados con la app cerrada hace falta un servidor de notificaciones push.
+
 ## Datos
 
 Todo se guarda en el `localStorage` del navegador de cada dispositivo: no hay servidor ni sincronización entre equipos. Usá la exportación para hacer copias de seguridad.
@@ -33,7 +55,8 @@ Todo se guarda en el `localStorage` del navegador de cada dispositivo: no hay se
 ```
 index.html             App completa (HTML + Tailwind CDN + JS)
 manifest.webmanifest   Datos de la app instalable
-sw.js                  Service worker (instalación y modo offline)
+riego.js               Motor de clima (Open-Meteo) y cálculo de riego
+sw.js                  Service worker (instalación, modo offline y alertas en segundo plano)
 icons/                 Íconos de la app
 ```
 
