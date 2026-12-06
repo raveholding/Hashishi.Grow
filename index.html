@@ -217,6 +217,15 @@
     /* En la pantalla de ingreso no se muestran la barra inferior ni el botón del asistente */
     body:has(#auth-screen:not(.hidden)) #mobile-nav,
     body:has(#auth-screen:not(.hidden)) #fab-ai-assistant { display: none !important; }
+    /* Impresión de etiquetas y reportes */
+    #print-area { display: none; }
+    @media print {
+      body.printing > *:not(#print-area) { display: none !important; }
+      body.printing #print-area { display: block !important; }
+      body.printing { background: #fff !important; }
+      #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    .lote-tab { margin-bottom: -1px; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -469,6 +478,10 @@
           <i data-lucide="book-open-text" class="w-4 h-4"></i>
           <span>Guía de cuidados</span>
         </button>
+        <button onclick="switchTab('auditoria')" data-nav="auditoria" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>Auditoría</span>
+        </button>
         <button onclick="switchTab('asistente')" data-nav="asistente" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">
           <i data-lucide="bot" class="w-4 h-4"></i>
           <span>Asistente IA</span>
@@ -611,6 +624,9 @@
           <div id="dashboard-onboarding" class="hidden bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-5 space-y-3"></div>
           <div id="dashboard-cuidados" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3"></div>
 
+          <!-- Próximos eventos del ciclo -->
+          <div id="dashboard-ciclo" class="hidden"></div>
+
           <!-- Resumen de riego exterior -->
           <div id="dashboard-riego" class="hidden"></div>
 
@@ -686,8 +702,11 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 p-4 rounded-2xl">
             <div class="flex flex-wrap items-center gap-2" id="sala-filter-pills"></div>
             <div class="flex items-center gap-2">
+              <button onclick="openPrintLabels('lotes')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-emerald-400"></i> Etiquetas
+              </button>
               <button onclick="openNewSalaModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
-                <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-sky-400"></i> Nueva Sala
+                <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-emerald-400"></i> Nueva Sala
               </button>
               <button onclick="openNewLoteModal()" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar plantas
@@ -713,13 +732,20 @@
                   <option value="ALL">Todos los Lotes</option>
                 </select>
                 <select id="trace-filter-tipo" onchange="renderTrazabilidad()" class="w-full sm:w-auto max-w-full bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2">
-                  <option value="ALL">Todas las Acciones</option>
+                  <option value="ALL">Todos los tipos</option>
                   <option value="Riego / Nutrición">Riego / Nutrición</option>
-                  <option value="Nota de Voz IA">Nota de Voz IA</option>
-                  <option value="Poda / Manejo">Poda / Manejo</option>
+                  <option value="Poda / Entrenamiento">Poda / Entrenamiento</option>
+                  <option value="Incidencia">Incidencia</option>
                   <option value="Control Fitosanitario">Control Fitosanitario</option>
                   <option value="Cambio de Etapa">Cambio de Etapa</option>
-                  <option value="Cosecha / Pesaje">Cosecha / Pesaje</option>
+                  <option value="Cosecha">Cosecha</option>
+                  <option value="Secado">Secado</option>
+                  <option value="Descarte">Descarte</option>
+                  <option value="Control de curado">Control de curado</option>
+                  <option value="Enfrascado">Enfrascado</option>
+                  <option value="Nota">Nota</option>
+                  <option value="Nota de Voz IA">Nota de Voz IA</option>
+                  <option value="Alerta de riego">Alerta de riego</option>
                   <option value="Creación de Lote">Creación de Lote</option>
                 </select>
               </div>
@@ -733,12 +759,15 @@
         <section id="view-stock" class="hidden space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 p-4 sm:p-5 rounded-2xl">
             <div>
-              <h2 class="text-base sm:text-lg font-bold text-white">Inventario de Insumos y Cosecha</h2>
-              <p class="text-xs text-slate-400">Descuento automático al fertilizar lotes y alertas de reposición</p>
+              <h2 class="text-base sm:text-lg font-bold text-white">Stock, utensilios y equipos</h2>
+              <p class="text-xs text-slate-400">Insumos, herramientas, luces, eléctricos y cosecha. Avisa stock bajo y vencimientos.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="openScannerModal('INSUMO')" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
                 <i data-lucide="barcode" class="w-4 h-4"></i> Escanear SKU
+              </button>
+              <button onclick="openPrintLabels('productos')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2.5 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-emerald-400"></i> Etiquetas
               </button>
               <button onclick="openNewProductModal()" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
                 <i data-lucide="plus" class="w-4 h-4"></i> Alta de Producto
@@ -756,10 +785,10 @@
                 <thead>
                   <tr class="border-b border-slate-800 text-[11px] font-mono uppercase text-slate-400 bg-slate-950/60">
                     <th class="py-3.5 px-4">SKU / Producto</th>
-                    <th class="py-3.5 px-4">Categoría</th>
+                    <th class="py-3.5 px-4 hidden sm:table-cell">Categoría</th>
                     <th class="py-3.5 px-4">Stock Disponible</th>
                     <th class="py-3.5 px-4 hidden sm:table-cell">Costo Unit.</th>
-                    <th class="py-3.5 px-4 hidden md:table-cell">Estado</th>
+                    <th class="py-3.5 px-4 hidden md:table-cell">Estado / Vencimiento</th>
                     <th class="py-3.5 px-4 text-right">Movimientos</th>
                   </tr>
                 </thead>
@@ -767,6 +796,26 @@
               </table>
             </div>
           </div>
+        </section>
+
+        <!-- ==================== VISTA: AUDITORÍA ==================== -->
+        <section id="view-auditoria" class="hidden space-y-5">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i> Auditoría</h2>
+              <p class="text-xs text-slate-400">Registro de todos los cambios: quién, cuándo y qué. No se borra al deshacer y está encadenado para detectar alteraciones.</p>
+              <p id="audit-integridad" class="text-[11px] font-mono mt-1"></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="verificarAuditoria(true)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Verificar integridad</button>
+              <button onclick="exportAuditoriaCSV()" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar CSV</button>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="search" id="audit-buscar" oninput="renderAuditoria()" placeholder="Buscar por acción, lote, operador…" class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white" />
+            <select id="audit-operador" onchange="renderAuditoria()" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white"></select>
+          </div>
+          <div id="audit-lista" class="space-y-2"></div>
         </section>
 
         <!-- ==================== VISTA: CLIMA & RIEGO EXTERIOR ==================== -->
@@ -1098,6 +1147,8 @@
       <button onclick="irDesdeMenu('riego')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="cloud-sun-rain" class="w-4 h-4 text-sky-400"></i> Clima y riego</button>
       <button onclick="irDesdeMenu('trazabilidad')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="git-commit-horizontal" class="w-4 h-4 text-emerald-400"></i> Bitácora y trazabilidad</button>
       <button onclick="irDesdeMenu('stock')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="package" class="w-4 h-4 text-amber-400"></i> Stock e insumos</button>
+      <button onclick="irDesdeMenu('auditoria')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Auditoría</button>
+      <button onclick="cerrarMenuMovil(); openPrintLabels()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="printer" class="w-4 h-4 text-emerald-400"></i> Imprimir etiquetas</button>
       <button onclick="irDesdeMenu('asistente')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="bot" class="w-4 h-4 text-teal-400"></i> Asistente IA</button>
       <div class="border-t border-slate-800 my-2"></div>
       <button onclick="cerrarMenuMovil(); openScannerModal()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="qr-code" class="w-4 h-4"></i> Escanear etiqueta QR</button>
@@ -1143,106 +1194,186 @@
         </div>
       </div>
 
-      <!-- Body -->
-      <div class="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1">
-        <!-- Métricas del Lote -->
-        <div id="detail-lote-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-        <div id="detail-lote-riego"></div>
+      <!-- Pestañas -->
+      <div class="flex gap-1 px-3 sm:px-6 pt-3 overflow-x-auto border-b border-slate-800 bg-slate-925 shrink-0">
+        <button data-tab="resumen" onclick="setLoteTab('resumen')" class="lote-tab px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer">Resumen</button>
+        <button data-tab="ciclo" onclick="setLoteTab('ciclo')" class="lote-tab px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer">Ciclo</button>
+        <button data-tab="registrar" onclick="setLoteTab('registrar')" class="lote-tab px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer">Registrar</button>
+        <button data-tab="cosecha" onclick="setLoteTab('cosecha')" class="lote-tab px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer">Cosecha y curado</button>
+        <button data-tab="historial" onclick="setLoteTab('historial')" class="lote-tab px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer">Historial</button>
+      </div>
 
-        <!-- Registrar Nueva Acción en el Lote (Con Descuento de Stock) -->
+      <!-- Body -->
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1">
+        <!-- RESUMEN -->
+        <div data-pane="resumen" class="lote-pane space-y-4">
+          <div id="detail-lote-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+          <div id="detail-lote-fase"></div>
+          <div id="detail-lote-riego"></div>
+          <div id="detail-lote-incidencias"></div>
+        </div>
+
+        <!-- CICLO -->
+        <div data-pane="ciclo" class="lote-pane hidden space-y-3">
+          <p class="text-xs text-slate-400">Cargá la fecha real en que empezó cada fase. Las que no tengan fecha se estiman con la duración planificada. Los cambios de fase y los controles de secado y curado aparecen en el calendario y avisan con notificaciones.</p>
+          <div id="detail-lote-ciclo" class="space-y-2"></div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" onclick="resetDuracionesCiclo()" class="px-3 py-2 rounded-xl text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Duraciones sugeridas</button>
+            <button type="button" onclick="saveCiclo()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Guardar ciclo</button>
+          </div>
+        </div>
+
+        <!-- REGISTRAR -->
+        <div data-pane="registrar" class="lote-pane hidden">
         <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-4">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <h4 class="text-sm font-semibold text-white flex items-center gap-2">
-              <i data-lucide="clipboard-plus" class="w-4 h-4 text-emerald-400"></i>
-              Registrar Labor / Aplicación en Trazabilidad
+              <i data-lucide="clipboard-plus" class="w-4 h-4 text-emerald-400"></i> Registrar en la bitácora
             </h4>
             <button id="btn-detail-voice" class="text-xs flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1.5 rounded-lg cursor-pointer">
-              <i data-lucide="mic" class="w-3.5 h-3.5"></i> Dictar por Voz
+              <i data-lucide="mic" class="w-3.5 h-3.5"></i> Dictar
             </button>
           </div>
 
           <form id="form-lote-action" onsubmit="submitLoteAction(event)" class="space-y-3">
             <input type="hidden" id="action-lote-id" />
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-[11px] font-medium text-slate-400 mb-1">Tipo de Labor</label>
+                <label class="block text-[11px] font-medium text-slate-400 mb-1">Tipo de registro</label>
                 <select id="action-tipo" onchange="toggleActionFields()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
-                  <option value="Riego / Nutrición">Riego / Nutrición</option>
-                  <option value="Poda / Manejo">Poda / Entrenamiento</option>
-                  <option value="Control Fitosanitario">Control Fitosanitario</option>
-                  <option value="Cambio de Etapa">Cambio de Etapa</option>
-                  <option value="Cosecha / Pesaje">Cosecha / Pesaje</option>
+                  <optgroup label="Cultivo">
+                    <option value="Riego / Nutrición">Riego / Nutrición</option>
+                    <option value="Poda / Entrenamiento">Poda / Entrenamiento</option>
+                    <option value="Incidencia">Incidencia (plaga, carencia, estrés)</option>
+                    <option value="Control Fitosanitario">Control fitosanitario / aplicación</option>
+                    <option value="Cambio de Etapa">Cambio de etapa</option>
+                    <option value="Nota">Nota / observación</option>
+                  </optgroup>
+                  <optgroup label="Cosecha y post-cosecha">
+                    <option value="Cosecha">Cosecha (peso húmedo)</option>
+                    <option value="Secado">Fin de secado (peso seco)</option>
+                    <option value="Descarte">Descarte de material</option>
+                    <option value="Control de curado">Control de curado (frasco)</option>
+                    <option value="Enfrascado">Enfrascado</option>
+                  </optgroup>
                 </select>
               </div>
-
-              <div id="field-agua">
-                <label class="block text-[11px] font-medium text-slate-400 mb-1">Volumen Agua (Litros)</label>
-                <input type="number" step="0.1" id="action-litros" placeholder="Ej: 15" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
-              </div>
-
-              <div id="field-ph-ec" class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-400 mb-1">pH</label>
-                  <input type="number" step="0.1" id="action-ph" placeholder="6.1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-white font-mono" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-400 mb-1">EC (mS)</label>
-                  <input type="number" step="0.1" id="action-ec" placeholder="1.4" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-white font-mono" />
-                </div>
-              </div>
-
-              <div id="field-etapa" class="hidden sm:col-span-2">
-                <label class="block text-[11px] font-medium text-slate-400 mb-1">Nueva Etapa del Ciclo</label>
-                <select id="action-nueva-etapa" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
-                  <option value="Germinación / Enraizado">Germinación / Enraizado</option>
-                  <option value="Vegetativo">Vegetativo</option>
-                  <option value="Floración / Fructificación">Floración / Fructificación</option>
-                  <option value="Cosecha / Curado">Cosecha / Curado</option>
-                </select>
-              </div>
-
-              <div id="field-cosecha" class="hidden sm:col-span-2 grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-400 mb-1">Peso Húmedo (g)</label>
-                  <input type="number" step="1" id="action-peso-humedo" placeholder="Ej: 1250" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-400 mb-1">Peso Seco Neto (g)</label>
-                  <input type="number" step="1" id="action-peso-seco" placeholder="Ej: 310" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
-                </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-400 mb-1">Fecha y hora</label>
+                <input type="datetime-local" id="action-fecha" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
               </div>
             </div>
 
-            <!-- Selector de Insumo de Stock (Descuento automático) -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <div class="sm:col-span-2">
-                <label class="block text-[11px] font-medium text-slate-400 mb-1">Insumo Aplicado (Descuenta de Stock automáticamente)</label>
-                <select id="action-producto-id" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
-                  <option value="">-- Sin consumo de insumo --</option>
-                </select>
+            <!-- Riego -->
+            <div data-campos="Riego / Nutrición" class="grid grid-cols-3 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Agua (L)</label><input type="number" step="0.1" min="0" id="action-litros" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">pH</label><input type="number" step="0.1" id="action-ph" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">EC (mS)</label><input type="number" step="0.1" id="action-ec" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+            </div>
+
+            <!-- Poda / entrenamiento -->
+            <div data-campos="Poda / Entrenamiento" class="hidden">
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Técnica</label>
+              <select id="action-tecnica" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
+                <option>Poda apical (topping)</option><option>FIM</option><option>Defoliación</option><option>LST (doblado)</option>
+                <option>Red SCROG (colocación)</option><option>Red SCROG (acomodar ramas)</option><option>Lollipopping (limpieza baja)</option>
+                <option>Supercropping</option><option>Mainlining / Manifold</option><option>Otra</option>
+              </select>
+            </div>
+
+            <!-- Incidencia -->
+            <div data-campos="Incidencia" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Categoría</label>
+                <select id="action-inc-cat" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
+                  <option>Plaga</option><option>Hongo / enfermedad</option><option>Carencia nutricional</option><option>Exceso nutricional</option>
+                  <option>Estrés lumínico</option><option>Estrés térmico</option><option>Estrés hídrico</option><option>pH fuera de rango</option><option>Daño físico / clima</option><option>Otra</option>
+                </select></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Severidad</label>
+                <select id="action-inc-sev" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"><option>Leve</option><option>Moderada</option><option>Grave</option></select></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Estado</label>
+                <select id="action-inc-estado" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"><option value="abierta">Abierta</option><option value="resuelta">Resuelta</option></select></div>
+              <div class="sm:col-span-3"><label class="block text-[11px] font-medium text-slate-400 mb-1">Cómo se resolvió / qué se aplicó</label>
+                <input type="text" id="action-inc-resolucion" placeholder="Opcional: si ya está resuelta" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" /></div>
+            </div>
+
+            <!-- Cambio de etapa -->
+            <div data-campos="Cambio de Etapa" class="hidden">
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Nueva etapa</label>
+              <select id="action-nueva-etapa" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"><option value="Germinación / Enraizado">Germinación / Enraizado</option><option value="Vegetativo">Vegetativo</option><option value="Floración / Fructificación">Floración / Fructificación</option><option value="Cosecha">Cosecha</option><option value="Secado">Secado</option><option value="Curado">Curado</option><option value="Enfrascado">Enfrascado</option></select>
+            </div>
+
+            <!-- Cosecha -->
+            <div data-campos="Cosecha" class="hidden grid grid-cols-2 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Peso húmedo (g)</label><input type="number" step="0.1" min="0" id="action-peso-humedo" placeholder="Flores cortadas y manicuradas" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Planta N° (opcional)</label><input type="text" id="action-planta-cosecha" placeholder="Ej: 1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" /></div>
+            </div>
+
+            <!-- Secado -->
+            <div data-campos="Secado" class="hidden grid grid-cols-2 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Peso seco (g)</label><input type="number" step="0.1" min="0" id="action-peso-seco" placeholder="Antes de enfrascar" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Planta N° (opcional)</label><input type="text" id="action-planta-secado" placeholder="Ej: 1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" /></div>
+            </div>
+
+            <!-- Descarte -->
+            <div data-campos="Descarte" class="hidden grid grid-cols-2 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Peso descartado (g)</label><input type="number" step="0.1" min="0" id="action-descarte-g" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Material</label>
+                <select id="action-descarte-motivo" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"><option>Tallos</option><option>Hojas sin resina</option><option>Flores con hongos</option><option>Flores dañadas / plaga</option><option>Otro</option></select></div>
+            </div>
+
+            <!-- Control de curado -->
+            <div data-campos="Control de curado" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Frasco</label><input type="text" id="action-frasco" placeholder="Ej: F1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Humedad %</label><input type="number" step="1" min="0" max="100" id="action-hr-frasco" placeholder="58–62 ideal" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Apertura (min)</label><input type="number" step="1" min="0" id="action-apertura" placeholder="Ej: 15" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Temp °C</label><input type="number" step="0.1" id="action-temp-frasco" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+            </div>
+
+            <!-- Enfrascado -->
+            <div data-campos="Enfrascado" class="hidden grid grid-cols-2 gap-2">
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Cantidad de frascos</label><input type="number" step="1" min="1" id="action-frascos" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <div><label class="block text-[11px] font-medium text-slate-400 mb-1">Gramos enfrascados</label><input type="number" step="0.1" min="0" id="action-gramos-frasco" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" /></div>
+              <p class="col-span-2 text-[10px] text-slate-500">Los gramos se suman al stock como producto terminado.</p>
+            </div>
+
+            <!-- Insumo -->
+            <div data-campos="insumo" class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-medium text-slate-400 mb-1">Insumo usado (descuenta stock)</label>
+                <select id="action-producto-id" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"><option value="">— Ninguno —</option></select>
               </div>
               <div>
-                <label class="block text-[11px] font-medium text-slate-400 mb-1">Cantidad Usada</label>
-                <input type="number" step="0.1" id="action-producto-cant" placeholder="Ej: 30" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+                <label class="block text-[11px] font-medium text-slate-400 mb-1">Cantidad</label>
+                <input type="number" step="0.1" min="0" id="action-producto-cant" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
               </div>
             </div>
 
             <div>
-              <label class="block text-[11px] font-medium text-slate-400 mb-1">Observaciones Técnicas</label>
-              <input type="text" id="action-notas" placeholder="Ej: Lavado de raíces, poda apical en nudo 5, sin presencia de plagas..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Observaciones</label>
+              <input type="text" id="action-notas" placeholder="Detalle de lo que se hizo o se observó" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
             </div>
 
             <div class="flex justify-end">
               <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-xl transition cursor-pointer flex items-center gap-2">
-                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Guardar en Trazabilidad
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Guardar registro
               </button>
             </div>
           </form>
         </div>
+        </div>
 
-        <!-- Historial Cronológico del Lote -->
-        <div>
-          <h4 class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3">Historial Cronológico del Lote</h4>
+        <!-- COSECHA Y CURADO -->
+        <div data-pane="cosecha" class="lote-pane hidden space-y-4">
+          <div id="detail-lote-balance"></div>
+          <div id="detail-lote-curado"></div>
+        </div>
+
+        <!-- HISTORIAL -->
+        <div data-pane="historial" class="lote-pane hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-mono uppercase tracking-wider text-slate-400">Historial completo</h4>
+            <button onclick="printReporteLote(currentDetailLoteId)" class="text-xs flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir reporte</button>
+          </div>
           <div id="detail-lote-history" class="space-y-2.5"></div>
         </div>
       </div>
@@ -1282,7 +1413,7 @@
 
       <div class="flex items-center justify-end gap-2.5">
         <button onclick="closeModal('modal-qr-label')" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Cerrar</button>
-        <button onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center gap-1.5 cursor-pointer">
+        <button onclick="printEtiquetasLotes([document.getElementById('qr-label-code').textContent])" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="printer" class="w-4 h-4"></i> Imprimir Etiqueta
         </button>
       </div>
@@ -1477,9 +1608,12 @@
             <label class="block text-[11px] text-slate-400 mb-1">Etapa Inicial</label>
             <select id="new-lote-etapa" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
               <option value="Germinación / Enraizado">Germinación</option>
-              <option value="Vegetativo" selected>Vegetativo</option>
+              <option value="Vegetativo">Vegetativo</option>
               <option value="Floración / Fructificación">Floración</option>
-              <option value="Cosecha / Curado">Cosecha / Curado</option>
+              <option value="Cosecha">Cosecha</option>
+              <option value="Secado">Secado</option>
+              <option value="Curado">Curado</option>
+              <option value="Enfrascado">Enfrascado</option>
             </select>
           </div>
           <div>
@@ -1595,7 +1729,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">SKU / Código Barras</label>
-            <input type="text" id="prod-sku" placeholder="NUT-009" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+            <input type="text" id="prod-sku" placeholder="Opcional" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Categoría</label>
@@ -1604,33 +1738,49 @@
               <option value="Sustratos">Sustratos</option>
               <option value="Control Biológico / Plagas">Control Biológico / Plagas</option>
               <option value="Semillas / Esquejes">Semillas / Esquejes</option>
+              <option value="Herramientas (tijeras, lupas)">Herramientas (tijeras, lupas)</option>
+              <option value="Protección personal (guantes)">Protección personal (guantes)</option>
+              <option value="Iluminación (luces, paneles)">Iluminación (luces, paneles)</option>
+              <option value="Eléctricos (cables, timers)">Eléctricos (cables, timers)</option>
+              <option value="Riego (bombas, mangueras)">Riego (bombas, mangueras)</option>
+              <option value="Ventilación / Clima">Ventilación / Clima</option>
+              <option value="Mobiliario (carpas, estantes)">Mobiliario (carpas, estantes)</option>
+              <option value="Macetas / Contenedores">Macetas / Contenedores</option>
+              <option value="Medición (pH, EC, higrómetros)">Medición (pH, EC, higrómetros)</option>
+              <option value="Limpieza / Desinfección">Limpieza / Desinfección</option>
+              <option value="Curado y envasado (frascos)">Curado y envasado (frascos)</option>
               <option value="Cosecha / Producto Terminado">Cosecha / Producto Terminado</option>
+              <option value="Otros">Otros</option>
             </select>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Nombre del Producto</label>
-            <input type="text" id="prod-nombre" required placeholder="Ej: Top Candy" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+            <input type="text" id="prod-nombre" required placeholder="Ej: Tijera de manicura" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Marca / Laboratorio</label>
-            <input type="text" id="prod-marca" placeholder="Ej: Top Crop" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+            <input type="text" id="prod-marca" placeholder="Opcional" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
           </div>
         </div>
         <div class="grid grid-cols-4 gap-2">
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Stock Ini.</label>
+            <label class="block text-[11px] text-slate-400 mb-1">Stock</label>
             <input type="number" step="0.1" min="0" id="prod-stock" required value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Unidad</label>
             <select id="prod-unidad" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white">
+              <option value="u">u</option>
               <option value="ml">ml</option>
               <option value="L">L</option>
               <option value="g">g</option>
               <option value="kg">kg</option>
-              <option value="u">u</option>
+              <option value="par">par</option>
+              <option value="m">m</option>
+              <option value="rollo">rollo</option>
+              <option value="caja">caja</option>
             </select>
           </div>
           <div>
@@ -1640,6 +1790,26 @@
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Costo ($)</label>
             <input type="number" step="0.01" min="0" id="prod-costo" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Vencimiento</label>
+            <input type="date" id="prod-vencimiento" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Estado</label>
+            <select id="prod-estado" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="">—</option><option>Nuevo</option><option>En uso</option><option>Para reparar</option><option>Fuera de servicio</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Proveedor / Lote fabricante</label>
+            <input type="text" id="prod-proveedor" placeholder="Opcional" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Ubicación</label>
+            <input type="text" id="prod-ubicacion" placeholder="Ej: Estante 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1670,11 +1840,17 @@
             <label class="block text-[11px] text-slate-400 mb-1">Tipo</label>
             <select id="edit-log-tipo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
               <option value="Riego / Nutrición">Riego / Nutrición</option>
-              <option value="Nota de Voz IA">Nota de Voz IA</option>
-              <option value="Poda / Manejo">Poda / Manejo</option>
+              <option value="Poda / Entrenamiento">Poda / Entrenamiento</option>
+              <option value="Incidencia">Incidencia</option>
               <option value="Control Fitosanitario">Control Fitosanitario</option>
               <option value="Cambio de Etapa">Cambio de Etapa</option>
-              <option value="Cosecha / Pesaje">Cosecha / Pesaje</option>
+              <option value="Nota">Nota</option>
+              <option value="Cosecha">Cosecha</option>
+              <option value="Secado">Secado</option>
+              <option value="Descarte">Descarte</option>
+              <option value="Control de curado">Control de curado</option>
+              <option value="Enfrascado">Enfrascado</option>
+              <option value="Nota de Voz IA">Nota de Voz IA</option>
               <option value="Creación de Lote">Creación de Lote</option>
             </select>
           </div>
@@ -1691,6 +1867,81 @@
       </form>
     </div>
   </div>
+
+  <!-- MODAL: IMPRIMIR ETIQUETAS -->
+  <div id="modal-print-labels" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4 text-emerald-400"></i> Imprimir etiquetas</h3>
+        <button onclick="closeModal('modal-print-labels')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Qué imprimir</label>
+          <select id="print-que" onchange="renderPrintList()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="lotes">Plantas / lotes</option>
+            <option value="frascos">Frascos (enfrascado)</option>
+            <option value="productos">Stock / utensilios</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Formato</label>
+          <select id="print-formato" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="a4">Hoja A4 (3 × 8)</option>
+            <option value="rollo62">Rollo 62 × 29 mm</option>
+            <option value="rollo50">Rollo 50 × 30 mm</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Filtrar por sala</label>
+          <select id="print-sala" onchange="renderPrintList()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Copias de cada una</label>
+          <input type="number" id="print-copias" min="1" max="50" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-xs">
+        <label class="flex items-center gap-2 text-slate-300 cursor-pointer"><input type="checkbox" id="print-todos" onchange="document.querySelectorAll('.print-item').forEach(c => c.checked = this.checked)" class="accent-emerald-500" checked /> Seleccionar todo</label>
+        <span id="print-count" class="font-mono text-slate-500"></span>
+      </div>
+      <div id="print-list" class="flex-1 min-h-[6rem] overflow-y-auto space-y-1 border border-slate-800 rounded-xl p-2"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('modal-print-labels')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
+        <button onclick="printSeleccion()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i> Imprimir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ETAPA DE TODA LA SALA -->
+  <div id="modal-sala-etapa" class="themed hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <form onsubmit="applySalaEtapa(event)" class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="sala-etapa-title" class="text-base font-bold text-white">Etapa de la sala</h3>
+        <button type="button" onclick="closeModal('modal-sala-etapa')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input type="hidden" id="sala-etapa-id" />
+      <p class="text-xs text-slate-400">Pasa todas las plantas de la sala a la misma etapa y lo registra en la bitácora de cada una.</p>
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Nueva etapa</label>
+        <select id="sala-etapa-valor" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"><option value="Germinación / Enraizado">Germinación / Enraizado</option><option value="Vegetativo">Vegetativo</option><option value="Floración / Fructificación">Floración / Fructificación</option><option value="Cosecha">Cosecha</option><option value="Secado">Secado</option><option value="Curado">Curado</option><option value="Enfrascado">Enfrascado</option></select>
+      </div>
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Fecha de inicio</label>
+        <input type="date" id="sala-etapa-fecha" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modal-sala-etapa')" class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancelar</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Aplicar a la sala</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Área que se usa solo al imprimir -->
+  <div id="print-area" aria-hidden="true"></div>
+
+  <!-- Motor del ciclo de cultivo, post-cosecha y vencimientos -->
+  <script src="ciclo.js"></script>
 
   <!-- Motor de clima y riego (Open-Meteo) -->
   <script src="riego.js"></script>
@@ -1932,8 +2183,10 @@
         document.getElementById('pin-input').value = '';
         refreshAllUI();
         showToast(`Bienvenido a Hashishi Grow (${operator})`, 'success');
+        auditar('Ingreso al sistema', operator);
       } else {
         showToast('Clave PIN incorrecta.', 'warning');
+        auditar('Intento de ingreso fallido', document.getElementById('login-operator-select').value);
         document.getElementById('pin-input').value = '';
       }
     }
@@ -1957,9 +2210,11 @@
       document.getElementById('new-pin-input').value = '';
       switchAuthSubTab('login');
       showToast('Clave PIN actualizada correctamente', 'success');
+      auditar('Cambio de PIN');
     }
 
     function lockSessionWithPin() {
+      auditar('Salida del sistema');
       activeOperator = null;
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       document.getElementById('main-app-shell').classList.add('hidden');
@@ -1993,6 +2248,7 @@
         if (!sala.tipoEspacio) sala.tipoEspacio = 'interior';
         if (!sala.historialEnv) sala.historialEnv = { labels: [], temp: [], humedad: [], vpd: [] };
       });
+      if (window.HashishiCiclo) st.lotes.forEach(l => HashishiCiclo.asegurarCiclo(l, st.trazabilidad));
       st.lotes.forEach(l => {
         if (!l.contenedor) l.contenedor = 'maceta';
         if (l.contenedor === 'maceta' && !l.macetaLitros) l.macetaLitros = 20;
@@ -2022,7 +2278,9 @@
 
     // Guarda el estado y deja el estado anterior en la pila de "Deshacer".
     function saveState(label = 'último cambio') {
+      if (window.HashishiCiclo) appState.lotes.forEach(l => { if (!l.ciclo) HashishiCiclo.asegurarCiclo(l, appState.trazabilidad); });
       const json = JSON.stringify(appState);
+      if (json !== lastSavedJSON) auditar(label.charAt(0).toUpperCase() + label.slice(1), resumenCambio(lastSavedJSON, appState));
       if (lastSavedJSON !== null && json !== lastSavedJSON) {
         undoStack.push({ label, json: lastSavedJSON });
         if (undoStack.length > UNDO_LIMIT) undoStack.shift();
@@ -2050,6 +2308,7 @@
       if (!entry) { showToast('No hay cambios para deshacer', 'info'); return; }
       redoStack.push({ label: entry.label, json: lastSavedJSON });
       applyStateJSON(entry.json);
+      auditar(`Deshacer: ${entry.label}`);
       showToast(`Deshecho: ${entry.label}`, 'info', { label: 'Rehacer', fn: redoLast });
     }
 
@@ -2058,6 +2317,7 @@
       if (!entry) { showToast('No hay cambios para rehacer', 'info'); return; }
       undoStack.push({ label: entry.label, json: lastSavedJSON });
       applyStateJSON(entry.json);
+      auditar(`Rehacer: ${entry.label}`);
       showToast(`Rehecho: ${entry.label}`, 'info', undoAction());
     }
 
@@ -2145,6 +2405,8 @@
       }
 
       container.appendChild(toast);
+      // Máximo 3 avisos visibles: se quitan los más viejos
+      while (container.children.length > 3) container.firstElementChild.remove();
       if (window.lucide) lucide.createIcons();
 
       setTimeout(() => {
@@ -2155,18 +2417,19 @@
 
     // ==================== NAVEGACIÓN ====================
     function switchTab(tabName) {
-      const views = ['dashboard', 'cultivos', 'trazabilidad', 'stock', 'riego', 'asistente', 'cuidados', 'diagnostico', 'identificar', 'guia'];
+      const views = ['dashboard', 'cultivos', 'trazabilidad', 'stock', 'riego', 'asistente', 'cuidados', 'diagnostico', 'identificar', 'guia', 'auditoria'];
       const titles = {
         dashboard: 'Panel Operativo',
         cultivos: 'Mis plantas',
         trazabilidad: 'Bitácora & Trazabilidad',
-        stock: 'Stock de Productos e Insumos',
+        stock: 'Stock, utensilios y equipos',
         riego: 'Clima & Riego',
         asistente: 'Asistente IA Agronómico & Operativo',
         cuidados: 'Recordatorios y Calendario',
         diagnostico: 'Diagnóstico de Plantas',
         identificar: 'Identificar Plantas',
-        guia: 'Guía de Cuidados'
+        guia: 'Guía de Cuidados',
+        auditoria: 'Auditoría'
       };
 
       views.forEach(v => {
@@ -2194,6 +2457,7 @@
       if (tabName === 'dashboard') updateEnvChart();
       if (tabName === 'asistente') renderAiChat();
       if (tabName === 'riego') { renderRiego(); refreshWeather(false); }
+      if (tabName === 'auditoria') renderAuditoria();
       if (tabName === 'cuidados' && window.renderCuidados) { renderCuidados(); }
       if (tabName === 'diagnostico' && window.renderDiagnostico) renderDiagnostico();
       if (tabName === 'identificar' && window.renderIdentificar) renderIdentificar();
@@ -2214,7 +2478,8 @@
       document.getElementById('kpi-plantas').textContent = totalUnidades;
       document.getElementById('kpi-lotes-sub').textContent = `en ${appState.lotes.length} lotes`;
       document.getElementById('kpi-salas').textContent = appState.salas.length;
-      document.getElementById('kpi-alertas').textContent = lowStockItems.length + urgentes.length;
+      const vencidos = appState.productos.filter(p => { const x = window.HashishiCiclo && HashishiCiclo.estadoVencimiento(p); return x && (x.vencido || x.porVencer); }).length;
+      document.getElementById('kpi-alertas').textContent = lowStockItems.length + urgentes.length + vencidos + incidenciasAbiertas().length;
       document.getElementById('kpi-valor-stock').textContent = `$${totalValorStock.toFixed(0)}`;
 
       document.getElementById('badge-lotes-count').textContent = appState.lotes.length;
@@ -2299,6 +2564,7 @@
         </div>
       `).join('');
 
+      renderDashboardCiclo();
       updateEnvChart();
     }
 
@@ -2477,6 +2743,7 @@
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-amber-400">${fmtNum(env.temp, '°C')}</span>
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-sky-400">${fmtNum(env.humedad, '% HR')}</span>
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-emerald-400">VPD ${fmtNum(env.vpd)}</span>
+                <button onclick="openSalaEtapa('${sala.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-sans font-semibold flex items-center gap-1 cursor-pointer" title="Cambiar la etapa de toda la sala"><i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Etapa</button>
                 <button onclick="openNewLoteModal('${sala.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-sans font-semibold flex items-center gap-1 cursor-pointer" title="Agregar plantas en esta sala"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Planta</button>
                 <button onclick="openNewSalaModal(null, '${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar sala"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                 <button onclick="deleteSala('${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar sala"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
@@ -2515,7 +2782,11 @@
         'Germinación / Enraizado': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
         'Vegetativo': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
         'Floración / Fructificación': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-        'Cosecha / Curado': 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+        'Cosecha / Curado': 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        'Cosecha': 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        'Secado': 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+        'Curado': 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+        'Enfrascado': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
       };
       const badgeClass = stageColors[lote.etapa] || 'bg-slate-800 text-slate-300 border-slate-700';
       const riego = riegoResultados.find(r => r.loteId === lote.id && r.esExterior);
@@ -2533,6 +2804,8 @@
               <h4 class="text-sm sm:text-base font-bold text-white group-hover:text-emerald-300 transition">${esc(lote.nombre)}</h4>
               <p class="text-xs text-slate-400">${esc(lote.tipo)} • <span class="text-slate-300">${esc(lote.sistema)}</span> • ${esc(contenedor)}</p>
             </div>
+            ${faseLineaHTML(lote)}
+            ${incidenciasAbiertas(lote.id).length ? `<div class="text-[11px] px-2.5 py-1.5 rounded-lg border bg-amber-500/10 text-amber-300 border-amber-500/30 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> ${incidenciasAbiertas(lote.id).length} incidencia(s) abierta(s)</div>` : ''}
 
             ${riego ? `
               <div class="text-[11px] px-2.5 py-1.5 rounded-lg border ${riegoBadgeClass(riego.nivel)} flex items-center gap-1.5">
@@ -2584,16 +2857,18 @@
     function logRowActions(log) {
       return `
         <div class="flex items-center gap-1 shrink-0">
+          ${log.datos && log.datos.registro === 'incidencia' && log.datos.estado === 'abierta' ? `<button onclick="resolverIncidencia('${log.id}')" class="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-semibold cursor-pointer" title="Marcar como resuelta">Resolver</button>` : ''}
           <button onclick="openEditLog('${log.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer" title="Editar registro"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
           <button onclick="deleteLog('${log.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 cursor-pointer" title="Eliminar registro"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
         </div>`;
     }
 
-    function openLoteDetail(loteId) {
+    function openLoteDetail(loteId, tab = null) {
       const lote = appState.lotes.find(l => l.id === loteId);
       if (!lote) { showToast('Ese lote ya no existe', 'warning'); return; }
+      if (window.HashishiCiclo) HashishiCiclo.asegurarCiclo(lote, appState.trazabilidad);
+      const mismoLote = currentDetailLoteId === lote.id && !document.getElementById('modal-lote-detail').classList.contains('hidden');
       currentDetailLoteId = lote.id;
-
       const sala = appState.salas.find(s => s.id === lote.salaId);
 
       document.getElementById('detail-lote-code').textContent = lote.id;
@@ -2601,54 +2876,57 @@
       document.getElementById('detail-lote-etapa').textContent = lote.etapa;
       document.getElementById('detail-lote-nombre').textContent = lote.nombre;
       const contenedor = lote.contenedor === 'suelo' ? 'Suelo directo' : `Maceta ${lote.macetaLitros || '?'} L`;
-      document.getElementById('detail-lote-meta').textContent = `${sala ? sala.nombre : 'Sin sala'} • ${lote.sistema} • ${contenedor} • Origen: ${lote.origen || '—'} • Inicio: ${lote.fechaInicio}`;
+      document.getElementById('detail-lote-meta').textContent = `${sala ? sala.nombre : 'Sin sala'} • ${lote.sistema} • ${contenedor} • Origen: ${lote.origen || '—'} • Inicio: ${fmtFecha(lote.fechaInicio)}`;
       document.getElementById('action-lote-id').value = lote.id;
 
       document.getElementById('btn-detail-qr').onclick = () => openQrLabelModal(lote.id);
       document.getElementById('btn-detail-edit').onclick = () => openNewLoteModal(null, lote.id);
       document.getElementById('btn-detail-delete').onclick = () => deleteLote(lote.id);
-      document.getElementById('btn-detail-voice').onclick = () => {
-        closeModal('modal-lote-detail');
-        openVoiceModal(lote.id);
-      };
+      document.getElementById('btn-detail-voice').onclick = () => { closeModal('modal-lote-detail'); openVoiceModal(lote.id); };
 
+      const b = window.HashishiCiclo ? HashishiCiclo.balanceMasa(lote, appState.trazabilidad) : { humedo: 0, seco: 0, mermaPct: null };
       document.getElementById('detail-lote-stats').innerHTML = `
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-          <span class="text-[10px] text-slate-400 block">Unidades Activas</span>
-          <span class="text-base font-bold font-mono text-white">${esc(lote.cantidad)} u.</span>
-        </div>
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-          <span class="text-[10px] text-slate-400 block">pH / EC Actual</span>
-          <span class="text-base font-bold font-mono text-sky-400">${fmtNum(lote.ultimoPh)} / ${fmtNum(lote.ultimoEc)}</span>
-        </div>
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-          <span class="text-[10px] text-slate-400 block">Cosecha Húmeda</span>
-          <span class="text-base font-bold font-mono text-amber-400">${esc(lote.pesoHumedo || 0)} g</span>
-        </div>
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-          <span class="text-[10px] text-slate-400 block">Cosecha Seca Neta</span>
-          <span class="text-base font-bold font-mono text-emerald-400">${esc(lote.pesoSeco || 0)} g</span>
-        </div>
-      `;
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Unidades</span><span class="text-base font-bold font-mono text-white">${esc(lote.cantidad)} u.</span></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">pH / EC</span><span class="text-base font-bold font-mono text-sky-400">${fmtNum(lote.ultimoPh)} / ${fmtNum(lote.ultimoEc)}</span></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Húmedo / Seco</span><span class="text-base font-bold font-mono text-amber-400">${b.humedo || 0} / ${b.seco || 0} g</span></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">Merma</span><span class="text-base font-bold font-mono text-emerald-400">${b.mermaPct != null ? b.mermaPct + ' %' : '—'}</span></div>`;
 
+      document.getElementById('detail-lote-fase').innerHTML = faseResumenHTML(lote);
       const riego = riegoResultados.find(r => r.loteId === lote.id && r.esExterior);
       document.getElementById('detail-lote-riego').innerHTML = riego ? riegoRowHTML(riego, false) : '';
 
+      const abiertas = incidenciasAbiertas(lote.id);
+      document.getElementById('detail-lote-incidencias').innerHTML = abiertas.length ? `
+        <div class="space-y-2">
+          <h4 class="text-xs font-semibold text-amber-300 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Incidencias abiertas (${abiertas.length})</h4>
+          ${abiertas.map(t => `
+            <div class="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 flex items-center justify-between gap-2">
+              <div class="min-w-0"><p class="text-xs font-semibold text-white">${esc(t.datos.categoria)} · ${esc(t.datos.severidad)}</p><p class="text-[11px] text-slate-400">${esc(t.detalle)} · desde ${fmtFecha(t.fecha)}</p></div>
+              <button onclick="resolverIncidencia('${t.id}')" class="shrink-0 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-lg cursor-pointer">Resolver</button>
+            </div>`).join('')}
+        </div>` : '';
+
+      renderCicloEditor(lote);
+      renderBalance(lote);
+
       const prodSelect = document.getElementById('action-producto-id');
-      prodSelect.innerHTML = `<option value="">-- Sin consumo de insumo --</option>` +
-        appState.productos.map(p => `<option value="${p.id}">${esc(p.nombre)} (Disp: ${esc(p.stock)} ${esc(p.unidad)})</option>`).join('');
+      prodSelect.innerHTML = `<option value="">— Ninguno —</option>` +
+        appState.productos.filter(p => p.categoria !== 'Cosecha / Producto Terminado').map(p => `<option value="${p.id}">${esc(p.nombre)} (disp: ${esc(p.stock)} ${esc(p.unidad)})</option>`).join('');
+      const etapaSel = document.getElementById('action-nueva-etapa');
+      const idx = HashishiCiclo.ETAPAS.indexOf(lote.etapa);
+      etapaSel.value = HashishiCiclo.ETAPAS[Math.min(idx + 1, HashishiCiclo.ETAPAS.length - 1)] || lote.etapa;
+      document.getElementById('action-fecha').value = getFormattedNow().replace(' ', 'T');
 
       const loteLogs = appState.trazabilidad.filter(t => t.loteId === lote.id);
-      const historyDiv = document.getElementById('detail-lote-history');
-      historyDiv.innerHTML = loteLogs.length === 0
+      document.getElementById('detail-lote-history').innerHTML = loteLogs.length === 0
         ? `<p class="text-xs text-slate-500">No hay eventos registrados aún.</p>`
         : loteLogs.map(log => `
-          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-2">
+          <div class="p-3 rounded-xl bg-slate-950 border ${log.datos && log.datos.registro === 'incidencia' && log.datos.estado === 'abierta' ? 'border-amber-500/40' : 'border-slate-800'} flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-semibold text-emerald-400">${esc(log.tipo)}</span>
                 <span class="text-[10px] font-mono text-slate-500">${esc(log.fecha)}</span>
-                <span class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">${esc(log.origenRegistro || 'Manual')}</span>
+                ${log.operador ? `<span class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">${esc(log.operador)}</span>` : `<span class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">${esc(log.origenRegistro || 'Manual')}</span>`}
                 ${log.insumoNombre ? `<span class="text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded">-${esc(log.cantidadInsumo)} ${esc(log.unidadInsumo)} ${esc(log.insumoNombre)}</span>` : ''}
               </div>
               <p class="text-xs text-slate-300 mt-1">${esc(log.detalle)}</p>
@@ -2657,16 +2935,19 @@
           </div>
         `).join('');
 
+      setLoteTab(tab || (mismoLote ? loteTabActual : 'resumen'));
+      toggleActionFields();
       document.getElementById('modal-lote-detail').classList.remove('hidden');
       lucide.createIcons();
     }
 
     function toggleActionFields() {
       const tipo = document.getElementById('action-tipo').value;
-      document.getElementById('field-agua').classList.toggle('hidden', tipo !== 'Riego / Nutrición');
-      document.getElementById('field-ph-ec').classList.toggle('hidden', tipo !== 'Riego / Nutrición');
-      document.getElementById('field-etapa').classList.toggle('hidden', tipo !== 'Cambio de Etapa');
-      document.getElementById('field-cosecha').classList.toggle('hidden', tipo !== 'Cosecha / Pesaje');
+      document.querySelectorAll('#form-lote-action [data-campos]').forEach(el => {
+        const k = el.dataset.campos;
+        if (k === 'insumo') el.classList.toggle('hidden', ['Cambio de Etapa', 'Cosecha', 'Secado', 'Descarte', 'Control de curado', 'Nota'].includes(tipo));
+        else el.classList.toggle('hidden', k !== tipo);
+      });
     }
 
     function submitLoteAction(e) {
@@ -2674,89 +2955,153 @@
       const loteId = document.getElementById('action-lote-id').value;
       const lote = appState.lotes.find(l => l.id === loteId);
       if (!lote) return;
+      const v = id => document.getElementById(id).value;
+      const num = id => { const x = parseFloat(String(v(id)).replace(',', '.')); return Number.isNaN(x) ? null : x; };
 
-      const tipo = document.getElementById('action-tipo').value;
-      const litros = parseFloat(document.getElementById('action-litros').value) || null;
-      const ph = parseFloat(document.getElementById('action-ph').value) || null;
-      const ec = parseFloat(document.getElementById('action-ec').value) || null;
-      const prodId = document.getElementById('action-producto-id').value;
-      const prodCant = parseFloat(document.getElementById('action-producto-cant').value) || 0;
-      const notas = document.getElementById('action-notas').value.trim();
+      const tipo = v('action-tipo');
+      const fechaIn = v('action-fecha');
+      const fecha = fechaIn ? fechaIn.replace('T', ' ').slice(0, 16) : getFormattedNow();
+      const prodId = v('action-producto-id');
+      const prodCant = num('action-producto-cant') || 0;
+      const notas = v('action-notas').trim();
+      const usaInsumo = !['Cambio de Etapa', 'Cosecha', 'Secado', 'Descarte', 'Control de curado', 'Nota'].includes(tipo);
 
-      // Validar stock antes de modificar nada
-      if (prodId && prodCant > 0) {
+      if (usaInsumo && prodId && prodCant > 0) {
         const prod = appState.productos.find(p => p.id === prodId);
         if (prod && Number(prod.stock) < prodCant) {
-          showToast(`Stock insuficiente de ${prod.nombre} (Disponible: ${prod.stock}${prod.unidad})`, 'warning');
+          showToast(`Stock insuficiente de ${prod.nombre} (disponible: ${prod.stock} ${prod.unidad})`, 'warning');
           return;
         }
       }
 
-      let detalleParts = [];
+      const partes = [];
+      let datos = null;
+      let extra = {};
+      let pestañaFinal = 'historial';
 
-      if (tipo === 'Riego / Nutrición') {
-        if (litros) detalleParts.push(`Riego ${litros} L`);
-        if (ph) { detalleParts.push(`pH ${ph}`); lote.ultimoPh = ph; }
-        if (ec) { detalleParts.push(`EC ${ec}`); lote.ultimoEc = ec; }
-      } else if (tipo === 'Cambio de Etapa') {
-        const nuevaEtapa = document.getElementById('action-nueva-etapa').value;
-        lote.etapa = nuevaEtapa;
-        detalleParts.push(`Etapa actualizada a: ${nuevaEtapa}`);
-      } else if (tipo === 'Cosecha / Pesaje') {
-        const humedo = parseFloat(document.getElementById('action-peso-humedo').value) || 0;
-        const seco = parseFloat(document.getElementById('action-peso-seco').value) || 0;
-        if (humedo > 0) lote.pesoHumedo = (lote.pesoHumedo || 0) + humedo;
-        if (seco > 0) {
-          lote.pesoSeco = (lote.pesoSeco || 0) + seco;
-          appState.productos.unshift({
-            id: 'PROD-' + Date.now(),
-            sku: 'COS-' + lote.id.split('-').pop(),
-            nombre: `${lote.nombre} (Cosecha Curada)`,
-            marca: 'Producción Propia',
-            categoria: 'Cosecha / Producto Terminado',
-            stock: seco,
-            unidad: 'g',
-            minimo: 0,
-            costo: 0
-          });
+      switch (tipo) {
+        case 'Riego / Nutrición': {
+          const litros = num('action-litros'), ph = num('action-ph'), ec = num('action-ec');
+          if (litros) partes.push(`Riego ${litros} L`);
+          if (ph) { partes.push(`pH ${ph}`); lote.ultimoPh = ph; }
+          if (ec) { partes.push(`EC ${ec}`); lote.ultimoEc = ec; }
+          extra = { esRiego: true, litros };
+          datos = { registro: 'riego', litros, ph, ec };
+          break;
         }
-        detalleParts.push(`Pesaje registrado: ${humedo}g húmedo / ${seco}g seco`);
+        case 'Poda / Entrenamiento': {
+          const tec = v('action-tecnica');
+          partes.push(tec);
+          datos = { registro: 'poda', tecnica: tec };
+          break;
+        }
+        case 'Incidencia': {
+          const cat = v('action-inc-cat'), sev = v('action-inc-sev'), estado = v('action-inc-estado'), res = v('action-inc-resolucion').trim();
+          partes.push(`${cat} (${sev.toLowerCase()})`);
+          if (estado === 'resuelta') partes.push(`Resuelta${res ? ': ' + res : ''}`);
+          datos = { registro: 'incidencia', categoria: cat, severidad: sev, estado, resolucion: res, fechaResolucion: estado === 'resuelta' ? fecha : null };
+          pestañaFinal = 'resumen';
+          break;
+        }
+        case 'Control Fitosanitario':
+          datos = { registro: 'fitosanitario' };
+          break;
+        case 'Cambio de Etapa': {
+          const etapa = v('action-nueva-etapa');
+          lote.etapa = etapa;
+          marcarInicioFase(lote, etapa, fecha);
+          partes.push(`Etapa actualizada a: ${etapa}`);
+          datos = { registro: 'etapa', fase: HashishiCiclo.faseDeEtapa(etapa) };
+          pestañaFinal = 'ciclo';
+          break;
+        }
+        case 'Cosecha': {
+          const g = num('action-peso-humedo');
+          if (!g) { showToast('Ingresá el peso húmedo en gramos', 'warning'); return; }
+          const planta = v('action-planta-cosecha').trim();
+          lote.pesoHumedo = (Number(lote.pesoHumedo) || 0) + g;
+          partes.push(`Peso húmedo ${g} g${planta ? ' (planta ' + planta + ')' : ''}`);
+          datos = { registro: 'cosecha', humedoG: g, planta: planta || null };
+          if (HashishiCiclo.ETAPAS.indexOf(lote.etapa) < HashishiCiclo.ETAPAS.indexOf('Cosecha')) { lote.etapa = 'Cosecha'; marcarInicioFase(lote, 'Cosecha', fecha); }
+          if (!lote.ciclo.secado.inicio) { lote.ciclo.secado.inicio = fecha.slice(0, 10); lote.etapa = 'Secado'; partes.push('Inicio de secado'); }
+          pestañaFinal = 'cosecha';
+          break;
+        }
+        case 'Secado': {
+          const g = num('action-peso-seco');
+          if (!g) { showToast('Ingresá el peso seco en gramos', 'warning'); return; }
+          const planta = v('action-planta-secado').trim();
+          lote.pesoSeco = (Number(lote.pesoSeco) || 0) + g;
+          partes.push(`Peso seco ${g} g${planta ? ' (planta ' + planta + ')' : ''}`);
+          datos = { registro: 'secado', secoG: g, planta: planta || null };
+          if (HashishiCiclo.ETAPAS.indexOf(lote.etapa) < HashishiCiclo.ETAPAS.indexOf('Curado')) { lote.etapa = 'Curado'; marcarInicioFase(lote, 'Curado', fecha); partes.push('Inicio de curado'); }
+          pestañaFinal = 'cosecha';
+          break;
+        }
+        case 'Descarte': {
+          const g = num('action-descarte-g');
+          if (!g) { showToast('Ingresá los gramos descartados', 'warning'); return; }
+          const motivo = v('action-descarte-motivo');
+          partes.push(`Descarte ${g} g: ${motivo}`);
+          datos = { registro: 'descarte', g, motivo };
+          pestañaFinal = 'cosecha';
+          break;
+        }
+        case 'Control de curado': {
+          const hr = num('action-hr-frasco');
+          if (hr == null || hr < 0 || hr > 100) { showToast('Ingresá la humedad del frasco (0–100 %)', 'warning'); return; }
+          const frasco = v('action-frasco').trim() || 'F1';
+          const ap = num('action-apertura'), temp = num('action-temp-frasco');
+          partes.push(`Frasco ${frasco}: ${hr} % HR${ap ? ', abierto ' + ap + ' min' : ''}${temp ? ', ' + temp + ' °C' : ''}`);
+          datos = { registro: 'curado', frasco, hr, aperturaMin: ap, tempC: temp };
+          pestañaFinal = 'cosecha';
+          break;
+        }
+        case 'Enfrascado': {
+          const frascos = Math.max(1, parseInt(v('action-frascos'), 10) || 0);
+          const gramos = num('action-gramos-frasco');
+          if (!frascos || !gramos) { showToast('Ingresá cantidad de frascos y gramos', 'warning'); return; }
+          const sku = 'COS-' + lote.id;
+          let prod = appState.productos.find(p => p.sku === sku);
+          if (!prod) {
+            prod = { id: 'PROD-' + Date.now(), sku, nombre: `${lote.nombre} (cosecha curada)`, marca: 'Producción propia', categoria: 'Cosecha / Producto Terminado', stock: 0, unidad: 'g', minimo: 0, costo: 0, proveedor: lote.id };
+            appState.productos.unshift(prod);
+          }
+          prod.stock = Math.round((Number(prod.stock) + gramos) * 100) / 100;
+          partes.push(`Enfrascado: ${frascos} frasco(s), ${gramos} g (sumado al stock)`);
+          datos = { registro: 'enfrascado', frascos, gramos, productoId: prod.id };
+          lote.etapa = 'Enfrascado';
+          marcarInicioFase(lote, 'Enfrascado', fecha);
+          pestañaFinal = 'cosecha';
+          break;
+        }
+        default:
+          datos = { registro: 'nota' };
       }
 
       let insumoUsado = null;
-      if (prodId && prodCant > 0) {
+      if (usaInsumo && prodId && prodCant > 0) {
         const prod = appState.productos.find(p => p.id === prodId);
         if (prod) {
           prod.stock = Number((Number(prod.stock) - prodCant).toFixed(2));
           insumoUsado = prod;
-          detalleParts.push(`Aplicado: ${prodCant} ${prod.unidad} de ${prod.nombre}`);
+          partes.push(`Aplicado: ${prodCant} ${prod.unidad} de ${prod.nombre}`);
         }
       }
+      if (notas) partes.push(notas);
+      if (!partes.length) partes.push(`${tipo} sin observaciones`);
 
-      if (notas) detalleParts.push(notas);
-      if (detalleParts.length === 0) detalleParts.push(`${tipo} ejecutada sin observaciones`);
-
-      appState.trazabilidad.unshift({
-        id: newLogId(),
-        fecha: getFormattedNow(),
-        loteId: lote.id,
-        loteNombre: lote.nombre,
-        tipo: tipo,
-        detalle: detalleParts.join(' • '),
-        esRiego: tipo === 'Riego / Nutrición',
-        litros: litros,
-        insumoId: insumoUsado ? insumoUsado.id : null,
-        insumoNombre: insumoUsado ? insumoUsado.nombre : null,
-        cantidadInsumo: insumoUsado ? prodCant : 0,
-        unidadInsumo: insumoUsado ? insumoUsado.unidad : '',
-        origenRegistro: 'Manual'
-      });
+      appState.trazabilidad.unshift(nuevoRegistro(lote, tipo, partes.join(' • '), datos, fecha, Object.assign(extra, insumoUsado ? {
+        insumoId: insumoUsado.id, insumoNombre: insumoUsado.nombre, cantidadInsumo: prodCant, unidadInsumo: insumoUsado.unidad
+      } : {})));
+      ordenarBitacora();
 
       document.getElementById('form-lote-action').reset();
+      document.getElementById('action-fecha').value = getFormattedNow().replace(' ', 'T');
       toggleActionFields();
       saveState(`${tipo.toLowerCase()} en ${lote.nombre}`);
-      openLoteDetail(lote.id);
-      showToast(insumoUsado ? `Labor registrada y descontados ${prodCant}${insumoUsado.unidad} de stock` : 'Labor registrada en trazabilidad', 'success', undoAction());
+      openLoteDetail(lote.id, pestañaFinal);
+      showToast(insumoUsado ? `Registrado y descontados ${prodCant} ${insumoUsado.unidad} del stock` : 'Registro guardado en la bitácora', 'success', undoAction());
     }
 
     function newLogId() {
@@ -3129,61 +3474,79 @@
     }
 
     // ==================== STOCK E INVENTARIO ====================
-    function renderStock() {
-      const categories = ['ALL', ...new Set(appState.productos.map(p => p.categoria))];
-      if (!categories.includes(activeStockCatFilter)) activeStockCatFilter = 'ALL';
-      const catContainer = document.getElementById('stock-category-filters');
-      catContainer.innerHTML = categories.map(cat => `
-        <button onclick="setStockCatFilter(this.dataset.cat)" data-cat="${esc(cat)}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${activeStockCatFilter === cat ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'}">
-          ${cat === 'ALL' ? 'Todos los Insumos' : esc(cat)}
-        </button>
-      `).join('');
+    let stockBuscar = '';
+    function setStockBuscar(v) { stockBuscar = v; renderStock(); }
 
-      const list = activeStockCatFilter === 'ALL'
-        ? appState.productos
-        : appState.productos.filter(p => p.categoria === activeStockCatFilter);
+    function renderStock() {
+      const especiales = ['ALL', 'VENCE', 'BAJO'];
+      const categories = [...especiales, ...new Set(appState.productos.map(p => p.categoria))];
+      if (!categories.includes(activeStockCatFilter)) activeStockCatFilter = 'ALL';
+      const venc = p => HashishiCiclo.estadoVencimiento(p);
+      const nVence = appState.productos.filter(p => { const x = venc(p); return x && (x.vencido || x.porVencer); }).length;
+      const nBajo = appState.productos.filter(p => Number(p.stock) <= Number(p.minimo) && Number(p.minimo) > 0).length;
+      const etiqueta = c => c === 'ALL' ? `Todo (${appState.productos.length})` : c === 'VENCE' ? `Vencen / vencidos (${nVence})` : c === 'BAJO' ? `Stock bajo (${nBajo})` : esc(c);
+      const catContainer = document.getElementById('stock-category-filters');
+      catContainer.innerHTML = `
+        <input type="search" value="${esc(stockBuscar)}" oninput="setStockBuscar(this.value)" placeholder="Buscar…" class="shrink-0 w-36 sm:w-48 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white" />` +
+        categories.map(cat => `
+        <button onclick="setStockCatFilter(this.dataset.cat)" data-cat="${esc(cat)}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${activeStockCatFilter === cat ? 'bg-emerald-500 text-slate-950 font-semibold' : (cat === 'VENCE' && nVence ? 'bg-rose-500/10 border border-rose-500/30 text-rose-300' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800')}">
+          ${etiqueta(cat)}
+        </button>`).join('');
+      // Mantener el foco en la búsqueda mientras se escribe
+      const inp = catContainer.querySelector('input');
+      if (document.activeElement === document.body && stockBuscar) { inp.focus(); inp.setSelectionRange(stockBuscar.length, stockBuscar.length); }
+
+      const q = stockBuscar.toLowerCase();
+      const list = appState.productos.filter(p => {
+        if (activeStockCatFilter === 'VENCE') { const x = venc(p); if (!x || !(x.vencido || x.porVencer)) return false; }
+        else if (activeStockCatFilter === 'BAJO') { if (!(Number(p.stock) <= Number(p.minimo) && Number(p.minimo) > 0)) return false; }
+        else if (activeStockCatFilter !== 'ALL' && p.categoria !== activeStockCatFilter) return false;
+        return !q || [p.nombre, p.sku, p.marca, p.categoria, p.ubicacion, p.proveedor].join(' ').toLowerCase().includes(q);
+      }).sort((a, b) => (a.vencimiento || '9999').localeCompare(b.vencimiento || '9999'));
 
       const tbody = document.getElementById('stock-table-body');
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-500">Sin productos cargados. Usá "Alta de Producto" para sumar fertilizantes, sustratos, etc.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-500">${appState.productos.length ? 'Nada coincide con el filtro.' : 'Sin productos cargados. Usá "Alta de Producto" para sumar fertilizantes, herramientas, luces, frascos, etc.'}</td></tr>`;
         return;
       }
       tbody.innerHTML = list.map(prod => {
-        const isLow = Number(prod.stock) <= Number(prod.minimo);
-        const step = (prod.unidad === 'L' || prod.unidad === 'kg' || prod.unidad === 'u') ? 1 : 50;
+        const isLow = Number(prod.minimo) > 0 && Number(prod.stock) <= Number(prod.minimo);
+        const step = ['ml', 'g'].includes(prod.unidad) ? 50 : 1;
+        const x = venc(prod);
+        const vencChip = x ? (x.vencido
+          ? `<span class="inline-flex text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">Vencido ${fmtFecha(prod.vencimiento)}</span>`
+          : x.porVencer ? `<span class="inline-flex text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">Vence en ${x.dias} d</span>`
+          : `<span class="text-[11px] font-mono text-slate-400">Vence ${fmtFecha(prod.vencimiento)}</span>`) : '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
-            <td class="py-3.5 px-4">
+            <td class="py-3 px-4">
               <div class="font-mono text-[11px] text-slate-400">${esc(prod.sku || '—')}</div>
               <div class="font-semibold text-white text-xs sm:text-sm">${esc(prod.nombre)}</div>
-              <div class="text-[11px] text-slate-500">${esc(prod.marca || '')}</div>
+              <div class="text-[11px] text-slate-500">${esc([prod.marca, prod.proveedor, prod.ubicacion].filter(Boolean).join(' · '))}</div>
+              <div class="sm:hidden text-[10px] text-slate-400 mt-0.5">${esc(prod.categoria)}</div>
             </td>
-            <td class="py-3.5 px-4">
-              <span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">${esc(prod.categoria)}</span>
-            </td>
-            <td class="py-3.5 px-4">
+            <td class="py-3 px-4 hidden sm:table-cell"><span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">${esc(prod.categoria)}</span></td>
+            <td class="py-3 px-4">
               <span class="font-mono font-bold text-sm ${isLow ? 'text-amber-400' : 'text-emerald-400'}">${esc(prod.stock)} ${esc(prod.unidad)}</span>
-              <span class="block text-[10px] text-slate-500">Mín: ${esc(prod.minimo)} ${esc(prod.unidad)}</span>
+              ${Number(prod.minimo) > 0 ? `<span class="block text-[10px] text-slate-500">Mín: ${esc(prod.minimo)} ${esc(prod.unidad)}</span>` : ''}
             </td>
-            <td class="py-3.5 px-4 hidden sm:table-cell font-mono text-xs text-slate-300">
-              $${Number(prod.costo || 0).toFixed(2)} / ${esc(prod.unidad)}
+            <td class="py-3 px-4 hidden sm:table-cell font-mono text-xs text-slate-300">${Number(prod.costo) ? '$' + Number(prod.costo).toFixed(2) + ' / ' + esc(prod.unidad) : '—'}</td>
+            <td class="py-3 px-4 hidden md:table-cell space-y-1">
+              ${isLow ? `<span class="inline-flex text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">Stock bajo</span>` : ''}
+              ${vencChip}
+              ${prod.estado ? `<span class="block text-[11px] text-slate-400">${esc(prod.estado)}</span>` : ''}
+              ${!isLow && !vencChip && !prod.estado ? '<span class="text-[11px] text-slate-500">OK</span>' : ''}
             </td>
-            <td class="py-3.5 px-4 hidden md:table-cell">
-              ${isLow
-                ? `<span class="inline-flex items-center gap-1 text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full">Stock Bajo</span>`
-                : `<span class="inline-flex items-center gap-1 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">Óptimo</span>`
-              }
-            </td>
-            <td class="py-3.5 px-4 text-right">
+            <td class="py-3 px-4 text-right">
+              <div class="md:hidden mb-1">${vencChip}</div>
               <div class="inline-flex items-center gap-1.5">
                 <button onclick="adjustStock('${prod.id}', -${step})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-300 hover:text-rose-300 border border-slate-700 font-mono text-xs cursor-pointer" title="Descontar">-${step}</button>
                 <button onclick="adjustStock('${prod.id}', ${step})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-950 text-slate-300 hover:text-emerald-300 border border-slate-700 font-mono text-xs cursor-pointer" title="Ingresar">+${step}</button>
-                <button onclick="openNewProductModal('${prod.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar producto"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                <button onclick="deleteProducto('${prod.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar producto"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                <button onclick="openNewProductModal('${prod.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteProducto('${prod.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 cursor-pointer" title="Eliminar"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
             </td>
-          </tr>
-        `;
+          </tr>`;
       }).join('');
     }
 
@@ -3312,7 +3675,12 @@
         const lote = appState.lotes.find(l => l.id === editId);
         if (!lote) return;
         const cambioNombre = lote.nombre !== datos.nombre;
+        const cambioEtapa = lote.etapa !== datos.etapa;
         Object.assign(lote, datos);
+        if (cambioEtapa) {
+          marcarInicioFase(lote, lote.etapa, HashishiCiclo.hoyStr());
+          appState.trazabilidad.unshift(nuevoRegistro(lote, 'Cambio de Etapa', `Etapa actualizada a: ${lote.etapa}`, { registro: 'etapa', fase: HashishiCiclo.faseDeEtapa(lote.etapa) }));
+        }
         if (cambioNombre) appState.trazabilidad.forEach(t => { if (t.loteId === lote.id) t.loteNombre = lote.nombre; });
         closeModal('modal-new-lote');
         saveState(`editar lote ${lote.nombre}`);
@@ -3532,19 +3900,15 @@
       const prod = editProdId && typeof editProdId === 'string' ? appState.productos.find(p => p.id === editProdId) : null;
       document.getElementById('form-product').reset();
       document.getElementById('edit-product-id').value = prod ? prod.id : '';
-      document.getElementById('product-modal-title').textContent = prod ? 'Editar producto' : 'Alta de Insumo / Producto';
-      document.getElementById('product-modal-submit').textContent = prod ? 'Guardar cambios' : 'Guardar en Inventario';
+      document.getElementById('product-modal-title').textContent = prod ? 'Editar producto' : 'Alta de producto, utensilio o equipo';
+      document.getElementById('product-modal-submit').textContent = prod ? 'Guardar cambios' : 'Guardar en inventario';
+      const set = (id, val) => { const el = document.getElementById(id); if (el.tagName === 'SELECT' && val && ![...el.options].some(o => o.value === val)) el.add(new Option(val, val)); el.value = val ?? ''; };
       if (prod) {
-        document.getElementById('prod-sku').value = prod.sku || '';
-        const cat = document.getElementById('prod-cat');
-        if (![...cat.options].some(o => o.value === prod.categoria)) cat.add(new Option(prod.categoria, prod.categoria));
-        cat.value = prod.categoria;
-        document.getElementById('prod-nombre').value = prod.nombre;
-        document.getElementById('prod-marca').value = prod.marca || '';
-        document.getElementById('prod-stock').value = prod.stock;
-        document.getElementById('prod-unidad').value = prod.unidad;
-        document.getElementById('prod-min').value = prod.minimo;
-        document.getElementById('prod-costo').value = prod.costo || 0;
+        set('prod-sku', prod.sku || ''); set('prod-cat', prod.categoria); set('prod-nombre', prod.nombre); set('prod-marca', prod.marca || '');
+        set('prod-stock', prod.stock); set('prod-unidad', prod.unidad); set('prod-min', prod.minimo); set('prod-costo', prod.costo || 0);
+        set('prod-vencimiento', prod.vencimiento || ''); set('prod-estado', prod.estado || ''); set('prod-proveedor', prod.proveedor || ''); set('prod-ubicacion', prod.ubicacion || '');
+      } else if (activeStockCatFilter && !['ALL', 'VENCE', 'BAJO'].includes(activeStockCatFilter)) {
+        set('prod-cat', activeStockCatFilter);
       }
       document.getElementById('modal-new-product').classList.remove('hidden');
       lucide.createIcons();
@@ -3553,15 +3917,20 @@
     function createNewProduct(e) {
       e.preventDefault();
       const editId = document.getElementById('edit-product-id').value;
+      const v = id => document.getElementById(id).value;
       const datos = {
-        sku: document.getElementById('prod-sku').value.trim(),
-        nombre: document.getElementById('prod-nombre').value.trim(),
-        marca: document.getElementById('prod-marca').value.trim(),
-        categoria: document.getElementById('prod-cat').value,
-        stock: parseFloat(document.getElementById('prod-stock').value) || 0,
-        unidad: document.getElementById('prod-unidad').value,
-        minimo: parseFloat(document.getElementById('prod-min').value) || 0,
-        costo: parseFloat(document.getElementById('prod-costo').value) || 0
+        sku: v('prod-sku').trim(),
+        nombre: v('prod-nombre').trim(),
+        marca: v('prod-marca').trim(),
+        categoria: v('prod-cat'),
+        stock: parseFloat(v('prod-stock')) || 0,
+        unidad: v('prod-unidad'),
+        minimo: parseFloat(v('prod-min')) || 0,
+        costo: parseFloat(v('prod-costo')) || 0,
+        vencimiento: v('prod-vencimiento') || null,
+        estado: v('prod-estado') || '',
+        proveedor: v('prod-proveedor').trim(),
+        ubicacion: v('prod-ubicacion').trim()
       };
       if (editId) {
         const prod = appState.productos.find(p => p.id === editId);
@@ -3569,16 +3938,580 @@
         Object.assign(prod, datos);
         closeModal('modal-new-product');
         saveState(`editar producto ${datos.nombre}`);
-        showToast(`Producto "${datos.nombre}" actualizado`, 'success', undoAction());
+        showToast(`"${datos.nombre}" actualizado`, 'success', undoAction());
         return;
       }
       appState.productos.unshift(Object.assign({ id: 'PROD-' + Date.now() }, datos));
       closeModal('modal-new-product');
       saveState(`alta de producto ${datos.nombre}`);
-      showToast('Producto dado de alta en inventario', 'success', undoAction());
+      showToast('Agregado al inventario', 'success', undoAction());
     }
 
     // ==================== UTILIDADES & EXPORTACIÓN ====================
+    // ==================== AUDITORÍA (registro inalterable de cambios) ====================
+    const AUDIT_KEY = 'hashishi_grow_audit';
+    const CICLO_LOG_KEY = 'hashishi_grow_ciclo_log';
+
+    function hashTexto(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+      return h.toString(16).padStart(8, '0');
+    }
+    function loadAudit() {
+      try { return JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]') || []; } catch (e) { return []; }
+    }
+    function auditar(accion, detalle = '') {
+      try {
+        const log = loadAudit();
+        const prev = log.length ? log[log.length - 1].hash : '00000000';
+        const e = { ts: new Date().toISOString(), operador: (typeof activeOperator !== 'undefined' && activeOperator) || '—', accion: String(accion), detalle: String(detalle || ''), prev };
+        e.hash = hashTexto([e.prev, e.ts, e.operador, e.accion, e.detalle].join('|'));
+        log.push(e);
+        if (log.length > 5000) log.splice(0, log.length - 5000);
+        localStorage.setItem(AUDIT_KEY, JSON.stringify(log));
+      } catch (err) { /* sin espacio: no bloquea la app */ }
+    }
+    function resumenCambio(prevJSON, nuevo) {
+      try {
+        const a = JSON.parse(prevJSON || '{}');
+        const partes = [];
+        const nombres = { salas: 'salas', lotes: 'plantas/lotes', productos: 'productos', trazabilidad: 'registros', recordatorios: 'recordatorios' };
+        Object.keys(nombres).forEach(k => {
+          const d = (nuevo[k] || []).length - (a[k] || []).length;
+          if (d) partes.push(`${d > 0 ? '+' : ''}${d} ${nombres[k]}`);
+        });
+        const prodPrev = {}; (a.productos || []).forEach(p => { prodPrev[p.id] = p; });
+        (nuevo.productos || []).forEach(p => {
+          const q = prodPrev[p.id];
+          if (q && Number(q.stock) !== Number(p.stock)) partes.push(`stock ${p.nombre}: ${q.stock}→${p.stock} ${p.unidad}`);
+        });
+        const lotePrev = {}; (a.lotes || []).forEach(l => { lotePrev[l.id] = l; });
+        (nuevo.lotes || []).forEach(l => {
+          const q = lotePrev[l.id];
+          if (q && q.etapa !== l.etapa) partes.push(`${l.nombre}: ${q.etapa}→${l.etapa}`);
+        });
+        return partes.slice(0, 6).join(' · ');
+      } catch (e) { return ''; }
+    }
+    function verificarAuditoria(mostrar) {
+      const log = loadAudit();
+      let ok = true, fallo = -1;
+      for (let i = 0; i < log.length; i++) {
+        const e = log[i];
+        const h = hashTexto([e.prev, e.ts, e.operador, e.accion, e.detalle].join('|'));
+        if (h !== e.hash || (i > 0 && e.prev !== log[i - 1].hash)) { ok = false; fallo = i; break; }
+      }
+      const el = document.getElementById('audit-integridad');
+      if (el) {
+        el.textContent = ok ? `✔ Integridad verificada: ${log.length} registros encadenados sin alteraciones` : `✖ Se detectó una alteración en el registro N° ${fallo + 1}`;
+        el.className = 'text-[11px] font-mono mt-1 ' + (ok ? 'text-emerald-400' : 'text-rose-400');
+      }
+      if (mostrar) showToast(ok ? 'Auditoría íntegra: no hay registros alterados' : 'Se detectó una alteración en la auditoría', ok ? 'success' : 'warning');
+      return ok;
+    }
+    function renderAuditoria() {
+      const cont = document.getElementById('audit-lista');
+      if (!cont) return;
+      const log = loadAudit();
+      const sel = document.getElementById('audit-operador');
+      const ops = [...new Set(log.map(e => e.operador))];
+      const prevOp = sel.value;
+      sel.innerHTML = '<option value="">Todos los operadores</option>' + ops.map(o => `<option>${esc(o)}</option>`).join('');
+      if (ops.includes(prevOp)) sel.value = prevOp;
+      const q = (document.getElementById('audit-buscar').value || '').toLowerCase();
+      const lista = log.slice().reverse().filter(e => (!sel.value || e.operador === sel.value) && (!q || (e.accion + ' ' + e.detalle + ' ' + e.operador).toLowerCase().includes(q))).slice(0, 400);
+      cont.innerHTML = lista.length ? lista.map(e => `
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+          <div class="min-w-0">
+            <p class="text-sm text-white font-medium">${esc(e.accion)}</p>
+            ${e.detalle ? `<p class="text-[11px] text-slate-400">${esc(e.detalle)}</p>` : ''}
+          </div>
+          <div class="text-[11px] font-mono text-slate-400 sm:text-right shrink-0">
+            <span class="text-emerald-300">${esc(e.operador)}</span> · ${esc(new Date(e.ts).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}
+            <span class="block text-[9px] text-slate-600">#${esc(e.hash)}</span>
+          </div>
+        </div>`).join('') : '<p class="text-xs text-slate-500 py-6 text-center">Sin registros todavía.</p>';
+      verificarAuditoria(false);
+    }
+    function exportAuditoriaCSV() {
+      const log = loadAudit();
+      const csvEsc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const filas = [['Fecha y hora', 'Operador', 'Acción', 'Detalle', 'Hash', 'Hash anterior']].concat(
+        log.map(e => [new Date(e.ts).toLocaleString('es-AR'), e.operador, e.accion, e.detalle, e.hash, e.prev]));
+      const blob = new Blob(['﻿' + filas.map(f => f.map(csvEsc).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `HashishiGrow_Auditoria_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      auditar('Exportar auditoría (CSV)', `${log.length} registros`);
+    }
+
+    // ==================== CICLO DE CULTIVO EN LA FICHA ====================
+    let loteTabActual = 'resumen';
+    function setLoteTab(t) {
+      loteTabActual = t;
+      document.querySelectorAll('#modal-lote-detail .lote-pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
+      document.querySelectorAll('#modal-lote-detail .lote-tab').forEach(b => {
+        const on = b.dataset.tab === t;
+        b.className = 'lote-tab px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer border-b-2 ' + (on ? 'text-emerald-400 border-emerald-400' : 'text-slate-400 border-transparent hover:text-slate-200');
+      });
+      if (t === 'registrar') {
+        const f = document.getElementById('action-fecha');
+        if (f && !f.value) f.value = getFormattedNow().replace(' ', 'T');
+      }
+    }
+
+    function fmtFecha(f) {
+      if (!f) return '—';
+      const [y, m, d] = String(f).slice(0, 10).split('-');
+      return `${d}/${m}/${y.slice(2)}`;
+    }
+
+    const FASE_COLOR = {
+      germinacion: 'sky', vegetativo: 'emerald', floracion: 'amber', cosecha: 'purple', secado: 'teal', curado: 'orange', enfrascado: 'emerald'
+    };
+
+    function faseResumenHTML(lote) {
+      if (!window.HashishiCiclo || !lote.ciclo) return '';
+      const plan = HashishiCiclo.planCiclo(lote);
+      const act = plan.find(p => p.estado === 'actual');
+      if (!act) return '';
+      const idx = plan.indexOf(act);
+      const prox = plan.slice(idx + 1).find(p => p.dias > 0 || p.k === 'enfrascado');
+      const cuando = prox && prox.inicio ? HashishiCiclo.diffDias(prox.inicio, HashishiCiclo.hoyStr()) : null;
+      return `
+        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-white flex items-center gap-1.5"><i data-lucide="${act.icono}" class="w-4 h-4 text-emerald-400"></i> ${esc(act.nombre)}${act.diasEnFase != null ? ` · día ${act.diasEnFase}${act.dias ? ' de ' + act.dias : ''}` : ''}</span>
+            <span class="font-mono text-slate-400">desde ${fmtFecha(act.inicio)}</span>
+          </div>
+          ${act.dias ? `<div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${act.progreso}%"></div></div>` : ''}
+          ${prox ? `<p class="text-[11px] text-slate-400">Próxima fase: <b class="text-slate-200">${esc(prox.nombre)}</b> ${prox.inicioReal ? 'el ' + fmtFecha(prox.inicio) : 'estimada para el ' + fmtFecha(prox.inicio)}${cuando != null ? (cuando > 0 ? ` (en ${cuando} días)` : cuando === 0 ? ' (hoy)' : ` (atrasada ${-cuando} días)`) : ''}</p>` : ''}
+        </div>`;
+    }
+
+    function faseLineaHTML(lote) {
+      if (!window.HashishiCiclo || !lote.ciclo) return '';
+      const plan = HashishiCiclo.planCiclo(lote);
+      const act = plan.find(p => p.estado === 'actual');
+      if (!act) return '';
+      return `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <span>${esc(act.nombre)}${act.diasEnFase != null ? ' · día ' + act.diasEnFase + (act.dias ? '/' + act.dias : '') : ''}</span>
+            <span>${plan.filter(p => p.estado === 'hecha').length + 1}/${plan.length}</span>
+          </div>
+          <div class="flex gap-0.5">${plan.map(p => `<span class="h-1 flex-1 rounded-full ${p.estado === 'hecha' ? 'bg-emerald-500' : p.estado === 'actual' ? 'bg-emerald-400/70' : 'bg-slate-800'}" title="${esc(p.nombre)}"></span>`).join('')}</div>
+        </div>`;
+    }
+
+    function renderCicloEditor(lote) {
+      const cont = document.getElementById('detail-lote-ciclo');
+      if (!cont || !window.HashishiCiclo) return;
+      const plan = HashishiCiclo.planCiclo(lote);
+      cont.innerHTML = plan.map(p => {
+        const badge = p.estado === 'actual' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+          : p.estado === 'hecha' ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-900 text-slate-500 border-slate-800';
+        return `
+          <div class="rounded-xl border ${p.estado === 'actual' ? 'border-emerald-500/40' : 'border-slate-800'} bg-slate-950/70 p-3">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-sm font-semibold text-white flex items-center gap-2"><i data-lucide="${p.icono}" class="w-4 h-4 text-emerald-400"></i>${esc(p.nombre)}</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${badge}">${p.estado === 'actual' ? 'En curso' : p.estado === 'hecha' ? 'Hecha' : 'Pendiente'}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 items-end">
+              <div><label class="block text-[10px] text-slate-400 mb-1">Inicio real</label>
+                <input type="date" id="ciclo-ini-${p.k}" value="${p.inicioReal || ''}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" /></div>
+              <div><label class="block text-[10px] text-slate-400 mb-1">Duración (días)</label>
+                <input type="number" min="0" id="ciclo-dias-${p.k}" value="${p.dias}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono" /></div>
+              <div class="text-[11px] text-slate-400 leading-tight pb-1">
+                ${p.inicio ? `${p.estimado ? 'Estimado' : 'Desde'} ${fmtFecha(p.inicio)}${p.dias ? `<br>hasta ${fmtFecha(p.fin)}` : ''}` : '—'}
+              </div>
+            </div>
+            ${p.estado === 'actual' && p.dias ? `<div class="h-1 mt-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${p.progreso}%"></div></div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    function saveCiclo() {
+      const lote = appState.lotes.find(l => l.id === currentDetailLoteId);
+      if (!lote) return;
+      HashishiCiclo.asegurarCiclo(lote, appState.trazabilidad);
+      const hoy = HashishiCiclo.hoyStr();
+      let ultima = null;
+      HashishiCiclo.FASES.forEach(f => {
+        const ini = document.getElementById(`ciclo-ini-${f.k}`).value || null;
+        const dias = parseInt(document.getElementById(`ciclo-dias-${f.k}`).value, 10);
+        lote.ciclo[f.k].inicio = ini;
+        lote.ciclo[f.k].dias = Number.isNaN(dias) ? f.dias : Math.max(0, dias);
+        if (ini && ini <= hoy) ultima = f;
+      });
+      const etapaAnterior = lote.etapa;
+      if (ultima) lote.etapa = ultima.etapa;
+      if (lote.ciclo.germinacion.inicio) lote.fechaInicio = lote.ciclo.germinacion.inicio;
+      if (etapaAnterior !== lote.etapa) {
+        appState.trazabilidad.unshift(nuevoRegistro(lote, 'Cambio de Etapa', `Etapa actualizada a: ${lote.etapa}`, { registro: 'etapa', fase: HashishiCiclo.faseDeEtapa(lote.etapa) }, lote.ciclo[ultima.k].inicio + ' 09:00'));
+        ordenarBitacora();
+      }
+      saveState(`plan de ciclo de ${lote.nombre}`);
+      openLoteDetail(lote.id, 'ciclo');
+      showToast('Ciclo guardado. Los próximos eventos ya están en el calendario.', 'success', undoAction());
+    }
+
+    function resetDuracionesCiclo() {
+      const lote = appState.lotes.find(l => l.id === currentDetailLoteId);
+      if (!lote) return;
+      const dur = HashishiCiclo.duracionesPorTipo(lote.tipo);
+      Object.keys(dur).forEach(k => { const el = document.getElementById(`ciclo-dias-${k}`); if (el) el.value = dur[k]; });
+      showToast('Duraciones sugeridas cargadas. Tocá "Guardar ciclo" para aplicarlas.', 'info');
+    }
+
+    function nuevoRegistro(lote, tipo, detalle, datos = null, fecha = null, extra = {}) {
+      return Object.assign({
+        id: newLogId(), fecha: fecha || getFormattedNow(), loteId: lote.id, loteNombre: lote.nombre, tipo, detalle,
+        datos, insumoId: null, insumoNombre: null, cantidadInsumo: 0, unidadInsumo: '', origenRegistro: 'Manual',
+        operador: activeOperator || null
+      }, extra);
+    }
+
+    function ordenarBitacora() {
+      appState.trazabilidad.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    }
+
+    function marcarInicioFase(lote, etapa, fecha) {
+      if (!window.HashishiCiclo) return;
+      HashishiCiclo.asegurarCiclo(lote, appState.trazabilidad);
+      const k = HashishiCiclo.faseDeEtapa(etapa);
+      if (k) lote.ciclo[k].inicio = String(fecha).slice(0, 10);
+    }
+
+    // ---------- Incidencias ----------
+    function incidenciasAbiertas(loteId) {
+      return appState.trazabilidad.filter(t => t.datos && t.datos.registro === 'incidencia' && t.datos.estado === 'abierta' && (!loteId || t.loteId === loteId));
+    }
+
+    function resolverIncidencia(logId) {
+      const log = appState.trazabilidad.find(t => t.id === logId);
+      if (!log || !log.datos) return;
+      const como = prompt('¿Cómo se resolvió? (qué se aplicó o se hizo)', log.datos.resolucion || '');
+      if (como === null) return;
+      log.datos.estado = 'resuelta';
+      log.datos.resolucion = como.trim();
+      log.datos.fechaResolucion = getFormattedNow();
+      log.detalle = `${log.detalle} • Resuelta el ${fmtFecha(log.datos.fechaResolucion)}${como.trim() ? ': ' + como.trim() : ''}`;
+      saveState(`resolver incidencia en ${log.loteNombre}`);
+      if (currentDetailLoteId && !document.getElementById('modal-lote-detail').classList.contains('hidden')) openLoteDetail(currentDetailLoteId, loteTabActual);
+      showToast('Incidencia marcada como resuelta', 'success', undoAction());
+    }
+
+    // ---------- Balance de masa y curado ----------
+    function renderBalance(lote) {
+      const cont = document.getElementById('detail-lote-balance');
+      if (!cont || !window.HashishiCiclo) return;
+      const b = HashishiCiclo.balanceMasa(lote, appState.trazabilidad);
+      const tile = (t, v, c = 'text-white') => `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3"><span class="text-[10px] text-slate-400 block">${t}</span><span class="text-base font-bold font-mono ${c}">${v}</span></div>`;
+      const plantas = Object.entries(b.porPlanta);
+      cont.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-sm font-semibold text-white flex items-center gap-2"><i data-lucide="scale" class="w-4 h-4 text-amber-400"></i> Balance de masa</h4>
+            <button onclick="setLoteTab('registrar'); document.getElementById('action-tipo').value='Cosecha'; toggleActionFields();" class="text-xs text-emerald-300 hover:underline cursor-pointer">Registrar peso</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${tile('Peso húmedo', fmtNum(b.humedo || null, ' g'))}
+            ${tile('Peso seco', fmtNum(b.seco || null, ' g'), 'text-emerald-400')}
+            ${tile('Merma', b.mermaPct != null ? b.mermaPct + ' %' : '—', b.mermaPct != null && (b.mermaPct < 70 || b.mermaPct > 85) ? 'text-amber-300' : 'text-white')}
+            ${tile('Descartes', fmtNum(b.descartes || null, ' g'), 'text-rose-300')}
+            ${tile('Seco por planta', fmtNum(b.secoPorPlanta, ' g'))}
+            ${tile('Enfrascado', b.enfrascado ? `${b.enfrascado} g / ${b.frascos} fr.` : '—')}
+          </div>
+          ${b.nota ? `<p class="text-[11px] text-slate-300">${esc(b.nota)}</p>` : '<p class="text-[11px] text-slate-500">Registrá la cosecha (peso húmedo) y el fin del secado (peso seco) para calcular la merma, que suele rondar el 75–80 %.</p>'}
+          ${Object.keys(b.porMotivo).length ? `<p class="text-[11px] text-slate-400">Descartes: ${Object.entries(b.porMotivo).map(([k, v]) => `${esc(k)} ${v} g`).join(' · ')}</p>` : ''}
+          ${plantas.length ? `
+            <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-slate-400 text-left"><th class="py-1">Planta</th><th>Húmedo</th><th>Seco</th><th>Merma</th></tr></thead><tbody>
+              ${plantas.map(([p, v]) => `<tr class="border-t border-slate-800 text-slate-200"><td class="py-1">${esc(p)}</td><td class="font-mono">${v.humedo || '—'} g</td><td class="font-mono">${v.seco || '—'} g</td><td class="font-mono">${v.humedo && v.seco ? Math.round((v.humedo - v.seco) / v.humedo * 1000) / 10 + ' %' : '—'}</td></tr>`).join('')}
+            </tbody></table></div>` : ''}
+        </div>`;
+
+      const cur = HashishiCiclo.estadoCurado(lote, appState.trazabilidad);
+      document.getElementById('detail-lote-curado').innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-sm font-semibold text-white flex items-center gap-2"><i data-lucide="timer" class="w-4 h-4 text-amber-400"></i> Control de curado</h4>
+            <button onclick="setLoteTab('registrar'); document.getElementById('action-tipo').value='Control de curado'; toggleActionFields();" class="text-xs text-emerald-300 hover:underline cursor-pointer">Registrar control</button>
+          </div>
+          ${cur.ultimos.length ? cur.ultimos.map(u => `
+            <div class="p-3 rounded-xl border ${u.alerta ? 'border-amber-500/40 bg-amber-500/5' : 'border-slate-800 bg-slate-950/70'} flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-white">Frasco ${esc(u.frasco)} · <span class="font-mono ${u.alerta ? 'text-amber-300' : 'text-emerald-400'}">${u.hr} % HR</span>${u.aperturaMin ? ` · abierto ${u.aperturaMin} min` : ''}</p>
+                <p class="text-[11px] text-slate-400">${esc(u.consejo)}</p>
+              </div>
+              <span class="text-[10px] font-mono text-slate-500 shrink-0">${esc(String(u.fecha).slice(5, 16))}</span>
+            </div>`).join('') + `<p class="text-[10px] text-slate-500">${cur.controles} controles registrados. Las primeras 2 semanas conviene abrir los frascos todos los días; después, una vez por semana.</p>`
+          : '<p class="text-[11px] text-slate-500">Sin controles todavía. Anotá la humedad del mini higrómetro de cada frasco y cuántos minutos lo abriste.</p>'}
+        </div>`;
+    }
+
+    // ---------- Etapa de toda la sala ----------
+    function openSalaEtapa(salaId) {
+      const sala = appState.salas.find(s => s.id === salaId);
+      if (!sala) return;
+      const lotes = appState.lotes.filter(l => l.salaId === salaId);
+      if (!lotes.length) { showToast('La sala no tiene plantas todavía', 'info'); return; }
+      document.getElementById('sala-etapa-id').value = salaId;
+      document.getElementById('sala-etapa-title').textContent = `Etapa de ${sala.nombre}`;
+      document.getElementById('sala-etapa-fecha').value = HashishiCiclo.hoyStr();
+      const sel = document.getElementById('sala-etapa-valor');
+      const actual = lotes[0].etapa;
+      const idx = HashishiCiclo.ETAPAS.indexOf(actual);
+      sel.value = HashishiCiclo.ETAPAS[Math.min(idx + 1, HashishiCiclo.ETAPAS.length - 1)] || actual;
+      document.getElementById('modal-sala-etapa').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function applySalaEtapa(e) {
+      e.preventDefault();
+      const salaId = document.getElementById('sala-etapa-id').value;
+      const etapa = document.getElementById('sala-etapa-valor').value;
+      const fecha = document.getElementById('sala-etapa-fecha').value;
+      const sala = appState.salas.find(s => s.id === salaId);
+      const destino = HashishiCiclo.ETAPAS.indexOf(etapa);
+      const todos = appState.lotes.filter(l => l.salaId === salaId);
+      // No hace retroceder plantas que ya están más avanzadas (por ejemplo, ya cosechadas)
+      const lotes = todos.filter(l => HashishiCiclo.ETAPAS.indexOf(l.etapa) <= destino);
+      const omitidas = todos.length - lotes.length;
+      lotes.forEach(lote => {
+        lote.etapa = etapa;
+        marcarInicioFase(lote, etapa, fecha);
+        appState.trazabilidad.unshift(nuevoRegistro(lote, 'Cambio de Etapa', `Etapa actualizada a: ${etapa} (toda la sala ${sala ? sala.nombre : ''})`,
+          { registro: 'etapa', fase: HashishiCiclo.faseDeEtapa(etapa) }, `${fecha} ${getFormattedNow().slice(11)}`));
+      });
+      ordenarBitacora();
+      closeModal('modal-sala-etapa');
+      saveState(`etapa ${etapa} en toda la sala ${sala ? sala.nombre : ''}`);
+      showToast(`${lotes.length} plantas pasaron a ${etapa}${omitidas ? ` (${omitidas} ya estaban más avanzadas y no se cambiaron)` : ''}`, 'success', undoAction());
+    }
+
+    // ---------- Eventos del ciclo: calendario y avisos ----------
+    function proximosEventosCiclo(dias = 7) {
+      if (!window.HashishiCiclo) return [];
+      const hasta = HashishiCiclo.sumarDias(HashishiCiclo.hoyStr(), dias);
+      return HashishiCiclo.eventos(appState).filter(e => e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    }
+
+    function renderDashboardCiclo() {
+      const el = document.getElementById('dashboard-ciclo');
+      if (!el) return;
+      const evs = proximosEventosCiclo(7);
+      el.classList.toggle('hidden', evs.length === 0);
+      if (!evs.length) return;
+      const hoy = HashishiCiclo.hoyStr();
+      el.innerHTML = `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2"><i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-400"></i> Próximos eventos del ciclo</h3>
+          <div class="space-y-1.5">
+            ${evs.slice(0, 8).map(e => `
+              <button onclick="${e.loteId ? `openLoteDetail('${e.loteId}')` : `switchTab('stock')`}" class="w-full text-left p-2.5 rounded-xl bg-slate-950/70 border ${e.fecha <= hoy ? 'border-amber-500/40' : 'border-slate-800'} hover:border-emerald-500/40 flex items-center justify-between gap-2 cursor-pointer">
+                <span class="min-w-0"><span class="block text-xs font-semibold text-white truncate">${esc(e.titulo)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(e.cuerpo)}</span></span>
+                <span class="text-[10px] font-mono shrink-0 ${e.fecha <= hoy ? 'text-amber-300' : 'text-slate-400'}">${e.fecha === hoy ? 'Hoy' : fmtFecha(e.fecha)}</span>
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    async function checkCicloAlerts() {
+      if (!window.HashishiCiclo) return;
+      let log = {};
+      try { log = JSON.parse(localStorage.getItem(CICLO_LOG_KEY) || '{}'); } catch (e) { log = {}; }
+      const { nuevos, registro } = HashishiCiclo.avisosPorNotificar(appState, log);
+      localStorage.setItem(CICLO_LOG_KEY, JSON.stringify(registro));
+      for (const ev of nuevos.slice(0, 6)) {
+        if (notificationsActive()) await showLocalNotification(ev.titulo, ev.cuerpo, 'ciclo-' + ev.clave);
+        if (activeOperator && document.visibilityState === 'visible') showToast(`${ev.titulo}. ${ev.cuerpo}`, 'info');
+      }
+    }
+
+    // Integrar los eventos del ciclo en el calendario de Recordatorios
+    window.addEventListener('load', () => {
+      const C = window.HashishiCuidados;
+      if (!C || !window.HashishiCiclo || C.__cicloIntegrado) return;
+      const original = C.eventosPorFecha;
+      C.eventosPorFecha = function (state, desde, hasta) {
+        const mapa = original.apply(this, arguments);
+        HashishiCiclo.eventos(state).forEach(e => {
+          if (e.fecha < desde || e.fecha > hasta) return;
+          const lote = e.loteId ? (state.lotes || []).find(l => l.id === e.loteId) : null;
+          (mapa[e.fecha] = mapa[e.fecha] || []).unshift({ clase: 'pendiente', tipo: e.tipo, titulo: e.titulo.replace(/^\S+\s/, ''), hora: '09:00',
+            loteId: e.loteId || null, loteNombre: lote ? lote.nombre : 'General', notas: e.cuerpo, origen: 'ciclo' });
+        });
+        return mapa;
+      };
+      C.__cicloIntegrado = true;
+      setTimeout(checkCicloAlerts, 2500);
+    });
+
+    // ==================== IMPRESIÓN DE ETIQUETAS Y REPORTES ====================
+    function qrDataURL(valor) {
+      try { return new QRious({ value: valor, size: 240, level: 'M' }).toDataURL(); } catch (e) { return ''; }
+    }
+
+    function itemsParaImprimir(que, salaId) {
+      if (que === 'productos') {
+        return appState.productos.map(p => ({
+          id: p.id, titulo: p.nombre, codigo: p.sku || p.id.slice(-6), qr: `HASHISHIGROW-SKU:${p.sku || p.id}`,
+          lineas: [p.categoria, p.marca, p.ubicacion ? 'Ubicación: ' + p.ubicacion : '', p.vencimiento ? 'Vence: ' + fmtFecha(p.vencimiento) : ''].filter(Boolean)
+        }));
+      }
+      const lotes = appState.lotes.filter(l => !salaId || l.salaId === salaId);
+      if (que === 'frascos') {
+        const out = [];
+        appState.trazabilidad.filter(t => t.datos && t.datos.registro === 'enfrascado' && lotes.some(l => l.id === t.loteId)).forEach(t => {
+          const lote = appState.lotes.find(l => l.id === t.loteId);
+          const n = Math.max(1, Number(t.datos.frascos) || 1);
+          const gr = Math.round((Number(t.datos.gramos) || 0) / n * 10) / 10;
+          for (let i = 1; i <= n; i++) {
+            out.push({ id: `${t.id}-${i}`, titulo: lote ? lote.nombre : t.loteNombre, codigo: `${t.loteId} · F${i}/${n}`, qr: `HASHISHIGROW:${t.loteId}:F${i}`,
+              lineas: [lote ? lote.tipo : '', gr ? `Peso: ${gr} g` : '', `Enfrascado: ${fmtFecha(t.fecha)}`, lote && lote.ciclo && lote.ciclo.cosecha.inicio ? `Cosecha: ${fmtFecha(lote.ciclo.cosecha.inicio)}` : ''].filter(Boolean) });
+          }
+        });
+        return out;
+      }
+      return lotes.map(l => {
+        const sala = appState.salas.find(s => s.id === l.salaId);
+        return { id: l.id, titulo: l.nombre, codigo: l.id, qr: `HASHISHIGROW:${l.id}`,
+          lineas: [`${l.tipo}${l.cantidad > 1 ? ' · ' + l.cantidad + ' u.' : ''}`, sala ? sala.nombre : '', `Etapa: ${l.etapa}`, `Inicio: ${fmtFecha(l.fechaInicio)}${l.origen ? ' · ' + l.origen : ''}`].filter(Boolean) };
+      });
+    }
+
+    function openPrintLabels(que = 'lotes', preseleccion = null) {
+      document.getElementById('print-que').value = que;
+      document.getElementById('print-sala').innerHTML = '<option value="">Todas las salas</option>' + appState.salas.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+      renderPrintList(preseleccion);
+      document.getElementById('modal-print-labels').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function renderPrintList(preseleccion = null) {
+      const que = document.getElementById('print-que').value;
+      document.getElementById('print-sala').disabled = que === 'productos';
+      const items = itemsParaImprimir(que, document.getElementById('print-sala').value);
+      const cont = document.getElementById('print-list');
+      cont.innerHTML = items.length ? items.map(it => `
+        <label class="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-800/60 cursor-pointer text-xs text-slate-200">
+          <input type="checkbox" class="print-item accent-emerald-500" value="${esc(it.id)}" ${!preseleccion || preseleccion.includes(it.id) ? 'checked' : ''} onchange="updatePrintCount()" />
+          <span class="font-mono text-emerald-300 shrink-0">${esc(it.codigo)}</span><span class="truncate">${esc(it.titulo)}</span>
+        </label>`).join('')
+        : `<p class="text-xs text-slate-500 p-3">${que === 'frascos' ? 'No hay enfrascados registrados. Registrá un "Enfrascado" en la ficha del lote.' : 'No hay elementos para imprimir.'}</p>`;
+      document.getElementById('print-todos').checked = !preseleccion;
+      updatePrintCount();
+    }
+
+    function updatePrintCount() {
+      const n = document.querySelectorAll('.print-item:checked').length;
+      document.getElementById('print-count').textContent = `${n} seleccionada(s)`;
+    }
+
+    function printSeleccion() {
+      const que = document.getElementById('print-que').value;
+      const ids = [...document.querySelectorAll('.print-item:checked')].map(c => c.value);
+      if (!ids.length) { showToast('Elegí al menos una etiqueta', 'info'); return; }
+      const items = itemsParaImprimir(que, document.getElementById('print-sala').value).filter(it => ids.includes(it.id));
+      const copias = Math.max(1, Math.min(50, parseInt(document.getElementById('print-copias').value, 10) || 1));
+      const formato = document.getElementById('print-formato').value;
+      closeModal('modal-print-labels');
+      imprimirEtiquetas(items, formato, copias);
+      auditar('Imprimir etiquetas', `${items.length} × ${copias} (${que}, ${formato})`);
+    }
+
+    function printEtiquetasLotes(ids) {
+      closeModal('modal-qr-label');
+      openPrintLabels('lotes', ids);
+    }
+
+    function imprimirEnPagina(html) {
+      const area = document.getElementById('print-area');
+      area.innerHTML = html;
+      document.body.classList.add('printing');
+      const limpiar = () => { document.body.classList.remove('printing'); area.innerHTML = ''; window.removeEventListener('afterprint', limpiar); };
+      window.addEventListener('afterprint', limpiar);
+      // Esperar a que carguen las imágenes de los QR
+      const imgs = [...area.querySelectorAll('img')];
+      Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => window.print(), 100));
+    }
+
+    function imprimirEtiquetas(items, formato, copias) {
+      const formatos = {
+        a4: { page: 'size: A4; margin: 8mm', w: '63.5mm', h: '33.9mm', grid: 'display:grid;grid-template-columns:repeat(3,63.5mm);grid-auto-rows:33.9mm;gap:0 2.5mm;', qr: '24mm' },
+        rollo62: { page: 'size: 62mm 29mm; margin: 0', w: '62mm', h: '29mm', grid: '', qr: '22mm' },
+        rollo50: { page: 'size: 50mm 30mm; margin: 0', w: '50mm', h: '30mm', grid: '', qr: '20mm' }
+      };
+      const f = formatos[formato] || formatos.a4;
+      const etiquetas = [];
+      items.forEach(it => { const src = qrDataURL(it.qr); for (let i = 0; i < copias; i++) etiquetas.push(Object.assign({ src }, it)); });
+      const html = `
+        <style>
+          @page { ${f.page}; }
+          .hg-sheet { ${f.grid} font-family: Inter, Arial, sans-serif; color: #000; }
+          .hg-label { width: ${f.w}; height: ${f.h}; box-sizing: border-box; padding: 1.8mm; display: flex; gap: 1.8mm; align-items: center; overflow: hidden; ${f.grid ? '' : 'page-break-after: always; break-after: page;'} }
+          .hg-label img.qr { width: ${f.qr}; height: ${f.qr}; flex-shrink: 0; }
+          .hg-txt { min-width: 0; line-height: 1.15; }
+          .hg-marca { font-size: 5.5pt; font-weight: 800; letter-spacing: .12em; }
+          .hg-cod { font-family: 'JetBrains Mono', monospace; font-size: 7.5pt; font-weight: 800; }
+          .hg-tit { font-size: 8pt; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .hg-lin { font-size: 6pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        </style>
+        <div class="hg-sheet">
+          ${etiquetas.map(e => `
+            <div class="hg-label">
+              <img class="qr" src="${e.src}" alt="" />
+              <div class="hg-txt">
+                <div class="hg-marca">HASHISHI GROW LABS</div>
+                <div class="hg-cod">${esc(e.codigo)}</div>
+                <div class="hg-tit">${esc(e.titulo)}</div>
+                ${e.lineas.slice(0, 4).map(l => `<div class="hg-lin">${esc(l)}</div>`).join('')}
+              </div>
+            </div>`).join('')}
+        </div>`;
+      imprimirEnPagina(html);
+    }
+
+    function printReporteLote(loteId) {
+      const lote = appState.lotes.find(l => l.id === loteId);
+      if (!lote) return;
+      const sala = appState.salas.find(s => s.id === lote.salaId);
+      const plan = HashishiCiclo.planCiclo(lote);
+      const b = HashishiCiclo.balanceMasa(lote, appState.trazabilidad);
+      const logs = appState.trazabilidad.filter(t => t.loteId === lote.id).slice().sort((x, y) => String(x.fecha).localeCompare(String(y.fecha)));
+      const insumos = {};
+      logs.filter(t => t.insumoNombre).forEach(t => { const k = `${t.insumoNombre} (${t.unidadInsumo})`; insumos[k] = (insumos[k] || 0) + Number(t.cantidadInsumo || 0); });
+      const td = 'style="border:1px solid #bbb;padding:3px 5px;vertical-align:top"';
+      const html = `
+        <style>@page { size: A4; margin: 12mm; } .rep{font-family:Inter,Arial,sans-serif;color:#000;font-size:9pt} .rep h1{font-size:15pt;margin:0} .rep h2{font-size:11pt;margin:14px 0 4px;border-bottom:2px solid #258a5f;padding-bottom:2px} .rep table{border-collapse:collapse;width:100%} .rep th{background:#eef3f0;text-align:left;border:1px solid #bbb;padding:3px 5px}</style>
+        <div class="rep">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <img src="icons/icon-192.png" style="width:42px;height:42px;border-radius:8px" alt="" />
+            <div><div style="font-weight:800;letter-spacing:.15em">HASHISHI GROW LABS</div><div style="font-size:8pt">Reporte de trazabilidad · generado el ${esc(new Date().toLocaleString('es-AR'))} por ${esc(activeOperator || '—')}</div></div>
+            <img src="${qrDataURL('HASHISHIGROW:' + lote.id)}" style="width:60px;height:60px;margin-left:auto" alt="" />
+          </div>
+          <h1>${esc(lote.nombre)} <span style="font-family:monospace;font-size:10pt">(${esc(lote.id)})</span></h1>
+          <p>${esc(lote.tipo)} · ${esc(lote.cantidad)} u. · ${esc(sala ? sala.nombre : '')} · ${esc(lote.sistema)} · ${lote.contenedor === 'suelo' ? 'Suelo directo' : 'Maceta ' + esc(lote.macetaLitros || '?') + ' L'} · Origen: ${esc(lote.origen || '—')} · Etapa actual: <b>${esc(lote.etapa)}</b></p>
+          <h2>Ciclo de cultivo</h2>
+          <table><tr><th>Fase</th><th>Inicio</th><th>Fin</th><th>Días plan.</th><th>Estado</th></tr>
+            ${plan.map(p => `<tr><td ${td}>${esc(p.nombre)}</td><td ${td}>${fmtFecha(p.inicio)}${p.estimado && p.inicio ? ' (est.)' : ''}</td><td ${td}>${p.dias ? fmtFecha(p.fin) : '—'}</td><td ${td}>${p.dias}</td><td ${td}>${p.estado === 'actual' ? 'En curso' : p.estado === 'hecha' ? 'Hecha' : 'Pendiente'}</td></tr>`).join('')}
+          </table>
+          <h2>Balance de masa</h2>
+          <table><tr><th>Peso húmedo</th><th>Peso seco</th><th>Merma</th><th>Descartes</th><th>Seco por planta</th><th>Enfrascado</th></tr>
+            <tr><td ${td}>${b.humedo || '—'} g</td><td ${td}>${b.seco || '—'} g</td><td ${td}>${b.mermaPct != null ? b.mermaPct + ' %' : '—'}</td><td ${td}>${b.descartes || '—'} g</td><td ${td}>${b.secoPorPlanta ?? '—'} g</td><td ${td}>${b.enfrascado ? b.enfrascado + ' g / ' + b.frascos + ' frascos' : '—'}</td></tr></table>
+          ${Object.keys(insumos).length ? `<h2>Insumos aplicados</h2><table><tr><th>Insumo</th><th>Total</th></tr>${Object.entries(insumos).map(([k, v]) => `<tr><td ${td}>${esc(k)}</td><td ${td}>${Math.round(v * 100) / 100}</td></tr>`).join('')}</table>` : ''}
+          <h2>Bitácora completa (${logs.length} registros)</h2>
+          <table><tr><th style="width:17%">Fecha</th><th style="width:18%">Tipo</th><th>Detalle</th><th style="width:12%">Operador</th></tr>
+            ${logs.map(t => `<tr><td ${td}>${esc(t.fecha)}</td><td ${td}>${esc(t.tipo)}</td><td ${td}>${esc(t.detalle)}${t.insumoNombre ? ` <i>(−${esc(t.cantidadInsumo)} ${esc(t.unidadInsumo)} ${esc(t.insumoNombre)})</i>` : ''}</td><td ${td}>${esc(t.operador || t.origenRegistro || '')}</td></tr>`).join('')}
+          </table>
+          <div style="display:flex;gap:40px;margin-top:28px"><div style="flex:1;border-top:1px solid #000;padding-top:3px">Responsable de cultivo</div><div style="flex:1;border-top:1px solid #000;padding-top:3px">Control / Auditoría</div></div>
+        </div>`;
+      imprimirEnPagina(html);
+      auditar('Imprimir reporte de trazabilidad', `${lote.nombre} (${lote.id})`);
+    }
+
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
     }
@@ -3594,6 +4527,7 @@
       const a = document.createElement('a');
       a.setAttribute('href', dataStr);
       a.setAttribute('download', `HashishiGrow_Backup_${new Date().toISOString().split('T')[0]}.json`);
+      auditar('Descarga de respaldo (Backup)');
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -3759,7 +4693,9 @@
       const lotesInfo = appState.lotes.map(l => {
         const sala = appState.salas.find(s => s.id === l.salaId);
         const riego = riegoResultados.find(r => r.loteId === l.id && r.esExterior);
-        return `- [${l.id}] ${l.nombre} (${l.tipo}, ${l.sistema}, ${l.contenedor === 'suelo' ? 'suelo' : 'maceta ' + (l.macetaLitros || '?') + ' L'}) en ${sala ? sala.nombre : l.salaId}: Etapa ${l.etapa}, ${l.cantidad} u., Último pH: ${l.ultimoPh ?? 'N/A'}, Última EC: ${l.ultimoEc ?? 'N/A'}${riego ? `, RIEGO: ${riego.etiqueta} (${riego.motivo}; ${riego.recomendacion})` : ''}`;
+        const planIA = window.HashishiCiclo && l.ciclo ? HashishiCiclo.planCiclo(l).find(p => p.estado === 'actual') : null;
+        const incIA = incidenciasAbiertas(l.id).map(t => t.datos.categoria).join(', ');
+        return `- [${l.id}] ${l.nombre}${planIA && planIA.diasEnFase != null ? ` [día ${planIA.diasEnFase} de ${planIA.nombre}]` : ''}${incIA ? ` [INCIDENCIAS ABIERTAS: ${incIA}]` : ''} (${l.tipo}, ${l.sistema}, ${l.contenedor === 'suelo' ? 'suelo' : 'maceta ' + (l.macetaLitros || '?') + ' L'}) en ${sala ? sala.nombre : l.salaId}: Etapa ${l.etapa}, ${l.cantidad} u., Último pH: ${l.ultimoPh ?? 'N/A'}, Última EC: ${l.ultimoEc ?? 'N/A'}${riego ? `, RIEGO: ${riego.etiqueta} (${riego.motivo}; ${riego.recomendacion})` : ''}`;
       }).join('\n') || '- (sin lotes cargados)';
 
       const stockInfo = appState.productos.map(p =>
@@ -3974,6 +4910,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
       }
       refreshAllUI();
       checkRiegoAlerts();
+      checkCicloAlerts();
     }
 
     function updateRiegoBadges() {

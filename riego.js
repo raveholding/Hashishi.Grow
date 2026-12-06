@@ -184,7 +184,7 @@
     if (!weather || !weather.hourly) {
       return Object.assign(base, { motivo: 'Sin datos de clima todavía. Configurá la ubicación del espacio.' });
     }
-    if (lote.etapa === 'Cosecha / Curado') {
+    if (['Cosecha / Curado', 'Cosecha', 'Secado', 'Curado', 'Enfrascado'].includes(lote.etapa)) {
       return Object.assign(base, { nivel: 'baja', etiqueta: 'Cosechado', motivo: 'Lote en cosecha/curado: no requiere riego.' });
     }
 

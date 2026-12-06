@@ -21,6 +21,12 @@ Es una app web de un solo archivo (`index.html`), sin build, que se puede instal
 - **App en limpio**: arranca sin datos; todo se carga desde la app.
 - **Agregar, editar y eliminar** salas, lotes, productos y registros de bitácora.
 - **Deshacer / Rehacer** cualquier cambio (botones arriba, o Ctrl+Z / Ctrl+Y). Al eliminar un registro que consumió insumos, se devuelven al stock.
+- **Ciclo de cultivo completo** por planta/lote: germinación, vegetativo, floración, cosecha, secado, curado y enfrascado, con fechas reales y estimadas, duración planificada y cambio de etapa de toda la sala. Los cambios de fase, el aviso previo a la cosecha, los controles de secado y la apertura diaria/semanal de frascos aparecen en el calendario y avisan con notificaciones.
+- **Bitácora ampliada**: podas y entrenamientos (apical, FIM, defoliación, LST, SCROG…), incidencias (plagas, hongos, carencias, excesos, estrés lumínico/térmico) con severidad y registro de cómo se resolvieron, y registros con fecha y operador.
+- **Balance de masa**: peso húmedo y seco (por planta), descartes por tipo, merma % (referencia 70–85 %), rendimiento por planta y enfrascado que suma al stock. **Control de curado** con humedad de cada frasco y minutos de apertura.
+- **Stock de todo**: insumos, herramientas, guantes, lupas, mobiliario, luces, paneles, eléctricos, frascos, con vencimiento, estado, proveedor y ubicación; avisos de vencidos y por vencer.
+- **Etiquetas imprimibles** con QR (plantas, frascos y stock) en hoja A4 3×8 o rollo 62×29 / 50×30 mm, y **reporte de trazabilidad** por lote listo para imprimir o guardar en PDF.
+- **Auditoría completa**: registro encadenado e inalterable de cada cambio (quién, cuándo, qué), verificación de integridad y exportación CSV.
 - **Luz solar automática** por ubicación (amanecer, atardecer, horas de luz y de sol, UV, si los días se alargan o acortan); el fotoperíodo de exterior se completa solo.
 - **Clima & Riego de exterior** con [Open-Meteo](https://open-meteo.com) (gratis, sin clave): clima actual, pronóstico de 5 días y nivel de riego por lote (**urgente / pronto / sin urgencia**) con litros recomendados.
 - **Notificaciones de riego** (con botón para probarlas).
@@ -75,6 +81,7 @@ cuidados-ui.js         Pantallas de Cuidados, Diagnóstico, Identificar y Guía
 plantas-db.js          Catálogo local de plantas
 manifest.webmanifest   Datos de la app instalable
 riego.js               Motor de clima (Open-Meteo) y cálculo de riego
+ciclo.js               Ciclo de cultivo, post-cosecha, balance de masa, vencimientos y avisos
 sw.js                  Service worker (instalación, modo offline y alertas en segundo plano)
 icons/                 Íconos de la app
 ```

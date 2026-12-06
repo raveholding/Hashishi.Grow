@@ -1,11 +1,12 @@
 // Service worker de Hashishi Grow: instalación, modo offline y alertas de riego.
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'hashishi-grow-v10';
+const CACHE_VERSION = 'hashishi-grow-v11';
 const DATA_CACHE = 'hashishi-data'; // copia de los datos para revisar el riego en segundo plano
 const APP_SHELL = [
   './',
   './index.html',
   './riego.js',
+  './ciclo.js',
   './cuidados.js',
   './cuidados-ui.js',
   './plantas-db.js',
@@ -18,7 +19,7 @@ const APP_SHELL = [
   './icons/apple-touch-icon.png'
 ];
 
-importScripts('./riego.js', './cuidados.js');
+importScripts('./riego.js', './cuidados.js', './ciclo.js');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -93,6 +94,18 @@ async function revisarRiegoEnSegundoPlano() {
   if (!res) return;
   const { state, notifOn } = await res.json();
   if (!notifOn || !state) return;
+
+  // Eventos del ciclo de cultivo, post-cosecha y vencimientos
+  try {
+    const CI = self.HashishiCiclo;
+    const logCiRes = await cache.match('./__hashishi-ciclo-log.json');
+    const logCi = logCiRes ? await logCiRes.json() : {};
+    const { nuevos: evs, registro: regCi } = CI.avisosPorNotificar(state, logCi);
+    await cache.put('./__hashishi-ciclo-log.json', new Response(JSON.stringify(regCi), { headers: { 'Content-Type': 'application/json' } }));
+    for (const ev of evs.slice(0, 6)) {
+      await self.registration.showNotification(ev.titulo, { body: ev.cuerpo, tag: 'ciclo-' + ev.clave, icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png', renotify: true, data: { url: ev.url || './' } });
+    }
+  } catch (e) { /* seguimos */ }
 
   // Recordatorios de cuidado vencidos
   try {
