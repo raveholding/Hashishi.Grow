@@ -106,3 +106,11 @@ Al modificar archivos, subí `CACHE_VERSION` en `sw.js` para que los dispositivo
 - **Varias personas, cada una en su celular:** el dueño toca «Compartir» en una sala e invita por email, con permiso «Ver y cargar» o «Solo ver». El invitado ve solo esa sala, sus plantas, su bitácora y sus recordatorios. El stock y las demás salas siguen privados.
 - Dejar de compartir devuelve la sala, con todo lo cargado, a la nube del dueño.
 - Compartir necesita las reglas de `firestore.rules` publicadas en Firebase. Sin ellas la app funciona igual, pero avisa que compartir no está habilitado.
+
+## Asistente de voz y campana de avisos
+
+- **Asistente (micrófono arriba, o Alt + V):** responde por voz o por escrito sobre plantas, riego, clima, cosecha, stock y avisos. También registra riegos, notas y recordatorios. Nunca cambia datos sin confirmación (botón o decir «sí»).
+- Las consultas del cultivo se resuelven en el dispositivo, sin clave. Las preguntas libres usan Gemini si hay una clave cargada.
+- El micrófono se enciende solo al tocarlo. La voz la interpreta el servicio del navegador (Chrome) y necesita internet.
+- **Campana:** «Para atender» (riego, tareas, ciclo, vencimientos, stock) y «Lo que pasó» (los últimos 60 avisos). «Más tarde» oculta un aviso por 4 horas.
+- Los avisos en pantalla son de a uno, abajo y breves; un toque los saca.

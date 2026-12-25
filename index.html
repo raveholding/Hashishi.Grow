@@ -226,12 +226,26 @@
       #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     .lote-tab { margin-bottom: -1px; }
+    /* Avisos breves: uno solo, abajo, sin tapar la cabecera. Con una ventana abierta pasan arriba para no tapar sus botones. */
+    #toast-container { position: fixed; z-index: 100; left: 0; right: 0; bottom: calc(4.75rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 .75rem; pointer-events: none; }
+    #toast-container.arriba, body:has(#auth-screen:not(.hidden)) #toast-container { bottom: auto; top: max(.75rem, env(safe-area-inset-top)); }
+    body:has(#aviso-version) #toast-container:not(.arriba) { bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
+    @media (min-width: 1024px) { #toast-container:not(.arriba) { bottom: 1.5rem; } }
+    .aviso-breve { transition: opacity .2s, transform .2s; }
+    .aviso-breve.sale { opacity: 0; transform: translateY(6px); }
+    .campana-urgente { background: #e11d48; color: #fff; }
+    .campana-normal { background: #56d096; color: #061317; }
+    .campana-pulso { animation: campana .7s ease-in-out 2; }
+    @keyframes campana { 0%,100% { transform: rotate(0); } 25% { transform: rotate(10deg); } 75% { transform: rotate(-10deg); } }
+    .asis-oye { background: #e11d48; color: #fff; animation: asis-oye 1.4s ease-out infinite; }
+    @keyframes asis-oye { 0% { box-shadow: 0 0 0 0 rgba(225,29,72,.45); } 100% { box-shadow: 0 0 0 14px rgba(225,29,72,0); } }
+    @media (prefers-reduced-motion: reduce) { .campana-pulso, .asis-oye { animation: none; } }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- TOAST / NOTIFICACIONES FLOTANTES -->
-  <div id="toast-container" class="themed fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="themed" role="status" aria-live="polite"></div>
 
   <!-- ===================================================================== -->
   <!-- PANTALLA DE ACCESO CON PIN (ESTILO CAPTURA DE REFERENCIA)             -->
@@ -526,7 +540,7 @@
           </div>
           <div class="min-w-0">
             <h1 id="page-title" class="text-sm sm:text-lg font-bold text-white tracking-tight truncate">Panel Operativo</h1>
-            <p class="hidden sm:block text-xs text-slate-400">Hashishi Grow • Trazabilidad multiespecie, control ambiental e inventario integrado</p>
+            <p class="hidden 2xl:block truncate text-xs text-slate-400">Hashishi Grow • Trazabilidad multiespecie, control ambiental e inventario integrado</p>
           </div>
         </div>
 
@@ -540,19 +554,21 @@
               <i data-lucide="redo-2" class="w-4 h-4"></i><span class="hidden xl:inline">Rehacer</span>
             </button>
           </div>
-          <button id="btn-theme-toggle" onclick="cycleTheme()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Cambiar a claro / oscuro" aria-label="Cambiar entre claro y oscuro">
+          <button id="btn-theme-toggle" onclick="cycleTheme()" class="hidden sm:block p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Cambiar a claro / oscuro" aria-label="Cambiar entre claro y oscuro">
             <i id="theme-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
           <svg viewBox="0 0 18 12" class="hidden min-[360px]:block w-6 h-4 shrink-0 rounded-[3px] shadow-sm ring-1 ring-black/10" role="img" aria-label="Argentina"><title>Argentina</title><rect width="18" height="12" fill="#74ACDF"/><rect y="4" width="18" height="4" fill="#FFFFFF"/><circle cx="9" cy="6" r="1.35" fill="#F6B40E" stroke="#85340A" stroke-width="0.25"/></svg>
-          <button onclick="openNewLoteModal()" class="flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Agregar plantas</span>
+          <button onclick="openNewLoteModal()" class="hidden lg:flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i><span>Agregar plantas</span>
+          </button>
+          <button id="btn-campana" onclick="HashishiAsistente.abrir('avisos')" class="relative p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Avisos" aria-label="Avisos">
+            <i data-lucide="bell" class="w-4 h-4"></i><span id="campana-num" class="hidden"></span>
+          </button>
+          <button id="btn-asistente" onclick="HashishiAsistente.abrir('hablar', true)" class="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-500 flex items-center gap-1.5 text-sm font-semibold cursor-pointer" title="Asistente de voz (Alt + V)" aria-label="Hablar con el asistente">
+            <i data-lucide="mic" class="w-4 h-4"></i><span class="hidden md:inline">Asistente</span>
           </button>
           <button onclick="openScannerModal()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20" title="Escanear QR">
             <i data-lucide="qr-code" class="w-5 h-5"></i>
-          </button>
-          <button onclick="openVoiceModal()" class="hidden sm:inline-flex lg:hidden p-2 rounded-xl bg-slate-800 text-emerald-400 border border-emerald-500/30" title="Nota de voz">
-            <i data-lucide="mic" class="w-5 h-5"></i>
           </button>
           <button onclick="lockSessionWithPin()" class="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 flex items-center gap-1 text-xs font-semibold cursor-pointer" title="Salir (cerrar sesión)" aria-label="Salir">
             <i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Salir</span>
@@ -1039,7 +1055,7 @@
   </div>
 
   <!-- BOTÓN FLOTANTE RÁPIDO ASISTENTE IA -->
-  <button id="fab-ai-assistant" data-x="" onclick="switchTab('asistente')" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-xl shadow-emerald-500/25 border border-emerald-300/40 transition transform hover:scale-105 cursor-pointer" title="Consultar al Asistente IA">
+  <button id="fab-ai-assistant" data-x="" onclick="HashishiAsistente.abrir('hablar')" class="!hidden lg:!flex fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-xl shadow-emerald-500/25 border border-emerald-300/40 transition transform hover:scale-105 cursor-pointer" title="Consultar al Asistente IA">
     <i data-lucide="bot" class="w-5 h-5 stroke-[2.3]"></i>
     <span class="hidden sm:inline">Asistente IA</span>
   </button>
@@ -1148,6 +1164,7 @@
       <button onclick="irDesdeMenu('trazabilidad')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="git-commit-horizontal" class="w-4 h-4 text-emerald-400"></i> Bitácora y trazabilidad</button>
       <button onclick="irDesdeMenu('stock')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="package" class="w-4 h-4 text-amber-400"></i> Stock e insumos</button>
       <button onclick="irDesdeMenu('auditoria')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Auditoría</button>
+      <button onclick="cerrarMenuMovil(); openNewLoteModal()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="plus" class="w-4 h-4 text-emerald-400"></i> Agregar plantas</button>
       <button onclick="cerrarMenuMovil(); openPrintLabels()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="printer" class="w-4 h-4 text-emerald-400"></i> Imprimir etiquetas</button>
       <button onclick="irDesdeMenu('asistente')" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="bot" class="w-4 h-4 text-teal-400"></i> Asistente IA</button>
       <div class="border-t border-slate-800 my-2"></div>
@@ -2440,28 +2457,31 @@
         danger: 'droplets'
       };
 
+      // Lo que se guardó o cambió queda en la campana; los avisos de "completá tal campo" no
+      const asis = window.HashishiAsistente;
+      if (asis && (action || type !== 'warning')) asis.registrar(message, type);
+      if (asis && asis.abierto() && type !== 'warning') return;
+
       const toast = document.createElement('div');
-      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm transition-all duration-300 ${colors[type] || colors.info}`;
-      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1"></span>`;
+      toast.className = `aviso-breve pointer-events-auto flex items-center gap-2.5 pl-4 pr-3 py-2.5 rounded-2xl border shadow-xl text-sm max-w-md ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1 min-w-0" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"></span>`;
       toast.querySelector('span').textContent = message;
 
       if (action && typeof action.fn === 'function') {
         const btn = document.createElement('button');
-        btn.className = 'shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer';
+        btn.className = 'shrink-0 text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer';
         btn.textContent = action.label || 'Deshacer';
-        btn.onclick = () => { toast.remove(); action.fn(); };
+        btn.onclick = (e) => { e.stopPropagation(); toast.remove(); action.fn(); };
         toast.appendChild(btn);
       }
+      const irse = () => { toast.classList.add('sale'); setTimeout(() => toast.remove(), 200); };
+      toast.onclick = irse; // un toque lo saca
 
-      container.appendChild(toast);
-      // Máximo 3 avisos visibles: se quitan los más viejos
-      while (container.children.length > 3) container.firstElementChild.remove();
+      const ventana = [...document.querySelectorAll('[id^="modal-"]')].some(m => !m.classList.contains('hidden')) || (asis && asis.abierto());
+      container.classList.toggle('arriba', ventana);
+      container.replaceChildren(toast); // uno por vez
       if (window.lucide) lucide.createIcons();
-
-      setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-x-4');
-        setTimeout(() => toast.remove(), 300);
-      }, action ? 7000 : 3500);
+      setTimeout(irse, action ? 4000 : Math.min(3500, 1600 + message.length * 20));
     }
 
     // ==================== NAVEGACIÓN ====================
@@ -4409,8 +4429,8 @@
       localStorage.setItem(CICLO_LOG_KEY, JSON.stringify(registro));
       for (const ev of nuevos.slice(0, 6)) {
         if (notificationsActive()) await showLocalNotification(ev.titulo, ev.cuerpo, 'ciclo-' + ev.clave);
-        if (activeOperator && document.visibilityState === 'visible') showToast(`${ev.titulo}. ${ev.cuerpo}`, 'info');
       }
+      if (nuevos.length && window.HashishiAsistente) HashishiAsistente.avisoSistema();
     }
 
     // Integrar los eventos del ciclo en el calendario de Recordatorios
@@ -4939,6 +4959,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
       updateRiegoBadges();
       updateLoginPreviewCards();
       updateUndoButtons();
+      if (window.HashishiAsistente) setTimeout(HashishiAsistente.alRefrescar, 0);
       if (!activeOperator) { lucide.createIcons(); return; }
       renderDashboard();
       renderSalasYLotes();
@@ -5212,8 +5233,8 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
       for (const r of nuevas) {
         const { titulo, cuerpo } = HashishiRiego.textoNotificacion(r);
         if (notificationsActive()) await showLocalNotification(titulo, cuerpo, 'riego-' + r.loteId);
-        if (activeOperator && document.visibilityState === 'visible') showToast(`${titulo}. ${r.recomendacion}`, r.nivel === 'alta' ? 'danger' : 'warning');
       }
+      if (nuevas.length && window.HashishiAsistente) HashishiAsistente.avisoSistema();
       if (window.checkCuidadosAlerts) checkCuidadosAlerts();
     }
 
@@ -5261,6 +5282,7 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
     };
   </script>
   <script src="cuidados-ui.js"></script>
+  <script src="asistente.js"></script>
   <script src="nube.js"></script>
 </body>
 </html>

@@ -380,8 +380,8 @@ async function checkCuidadosAlerts() {
   for (const r of nuevos) {
     const { titulo, cuerpo } = _C().textoRecordatorio(r, appState);
     if (notificationsActive()) await showLocalNotification(titulo, cuerpo, 'cuidado-' + r.id, './#cuidados');
-    if (activeOperator && document.visibilityState === 'visible') showToast(`${titulo}. ${cuerpo}`, 'warning');
   }
+  if (nuevos.length && window.HashishiAsistente) HashishiAsistente.avisoSistema();
 }
 
 // ---------------------------------------------------------------------
