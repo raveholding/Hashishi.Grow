@@ -76,7 +76,7 @@
       'auth/invalid-credential': 'Email o contraseña incorrectos', 'auth/wrong-password': 'Contraseña incorrecta',
       'auth/user-not-found': 'No existe una cuenta con ese email', 'auth/too-many-requests': 'Demasiados intentos. Esperá unos minutos o restablecé la contraseña',
       'auth/email-already-in-use': 'Ese email ya tiene cuenta: tocá «Ingresar»', 'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres',
-      'auth/invalid-email': 'Email inválido', 'auth/missing-password': 'Escribí la contraseña', 'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar',
+      'auth/invalid-email': 'Email inválido', 'auth/missing-password': 'Escribí la contraseña', 'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar', 'auth/cancelled-popup-request': 'Se cerró la ventana de Google', 'auth/popup-blocked': 'El navegador bloqueó la ventana de Google: permití ventanas emergentes para este sitio y tocá «Google» de nuevo',
       'auth/network-request-failed': 'Sin conexión a internet', 'auth/unauthorized-domain': 'Esta dirección todavía no está autorizada para ingresar con Google'
     };
     return m[e && e.code] || (e && e.message) || String(e);
@@ -91,17 +91,12 @@
     let db;
     try { db = fs.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
     catch (e) { db = fs.getFirestore(app); }
-    authM.getRedirectResult(auth).catch((e) => mostrarMsg(mensajeAuth(e), true));
     const items = (uid) => fs.collection(db, 'usuarios', uid, 'items');
     return {
       onAuth: (cb) => authM.onAuthStateChanged(auth, cb),
-      async google() {
+      google() {
         const p = new authM.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
-        try { await authM.signInWithPopup(auth, p); }
-        catch (e) {
-          if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) return authM.signInWithRedirect(auth, p);
-          throw e;
-        }
+        return authM.signInWithPopup(auth, p);
       },
       email: (em, pw) => authM.signInWithEmailAndPassword(auth, em, pw),
       async crear(em, pw) { const r = await authM.createUserWithEmailAndPassword(auth, em, pw); try { await authM.sendEmailVerification(r.user); } catch (e) {} },
@@ -346,7 +341,7 @@
     $('main-app-shell').classList.remove('hidden');
     $('sidebar-operator-badge').textContent = activeOperator;
     $('pin-input').value = '';
-    modoFormularioPin('local');
+    try { localStorage.setItem(ULTIMO_PERFIL_KEY, 'nube:' + uid); } catch (e) {}
     refreshAllUI();
     auditar('Ingreso al sistema', `${activeOperator} · cuenta ${c.email || ''}`);
     toast(`Hola, ${c.nombre || activeOperator}`, 'success');
@@ -364,7 +359,7 @@
     $('main-app-shell').classList.add('hidden');
     $('auth-screen').classList.remove('hidden');
     try { updateLoginPreviewCards(); } catch (e) {}
-    mostrarVista('nube');
+    mostrarVista('inicio');
     actualizarEstado();
     toast('Sesión cerrada', 'info');
   }
@@ -374,7 +369,7 @@
     if (uidActivo) { auditar('Cierre de sesión de la cuenta'); bloquear(); }
     if (A) { try { await A.salir(); } catch (e) {} }
     desbloqueoUid = null;
-    mostrarVista('nube');
+    mostrarVista('inicio');
     if (uid) toast('Cerraste la sesión de la cuenta en este dispositivo.', 'info');
   }
 
@@ -415,12 +410,19 @@
   }
 
   // ==================== PIN y huella ====================
+  // Se entra siempre por la pantalla de PIN. En "Perfil" aparecen los perfiles sin cuenta y las cuentas de la nube.
+  const ULTIMO_PERFIL_KEY = 'hashishi_grow_ultimo_perfil';
   function enDesbloqueo() { return !!desbloqueoUid; }
+  async function esperarAuth() {
+    cargarFirebase();
+    for (let i = 0; i < 60 && !authResuelto; i++) await new Promise((r) => setTimeout(r, 100));
+  }
   async function desbloquearConPin(pin) {
     const c = cuenta(desbloqueoUid);
     if (!c) return;
+    await esperarAuth();
+    if (!usuarioFB || usuarioFB.uid !== c.uid) { pedirIngreso(c); return; }
     if (!c.pin) { abrirFicha(c, true); return; }
-    if (usuarioFB && usuarioFB.uid !== c.uid) { pedirIngreso(c); return; }
     const h = await sha256(c.uid + ':' + pin);
     if (h === c.pin) { entrar(c.uid); return; }
     c.intentos = (c.intentos || 0) + 1; guardarCuenta(c);
@@ -429,7 +431,7 @@
       delete c.pin; c.intentos = 0; guardarCuenta(c);
       toast('Demasiados intentos: ingresá de nuevo con tu cuenta y elegí un PIN nuevo.', 'warning');
       if (A) { try { await A.salir(); } catch (e) {} }
-      desbloqueoUid = null; mostrarVista('nube');
+      mostrarVista('inicio');
       return;
     }
     toast(`PIN incorrecto (${MAX_INTENTOS_PIN - c.intentos} intento(s) más)`, 'warning');
@@ -460,81 +462,78 @@
   async function desbloquearConBio() {
     const c = cuenta(desbloqueoUid);
     if (!c || !c.bio) return;
-    if (usuarioFB && usuarioFB.uid !== c.uid) { pedirIngreso(c); return; }
+    await esperarAuth();
+    if (!usuarioFB || usuarioFB.uid !== c.uid) { pedirIngreso(c); return; }
     try { await verificarBio(c); entrar(c.uid); }
     catch (e) { toast('No se pudo verificar la huella o el rostro. Usá tu PIN.', 'warning'); }
   }
 
   // ==================== Pantalla de ingreso ====================
-  const GOOGLE_SVG = '<svg viewBox="0 0 48 48" class="w-4 h-4"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-  const BTN_SEC = 'w-full flex items-center justify-center gap-2 py-[clamp(0.55rem,1.6dvh,0.75rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-sm font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer';
+  const GOOGLE_SVG = '<svg viewBox="0 0 48 48" class="w-4 h-4 shrink-0"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  const BTN_SEC = 'w-full flex items-center justify-center gap-2 py-[clamp(0.45rem,1.3dvh,0.65rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-sm font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer';
   const INPUT = 'w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500';
+  let perfilesLocales = null; // opciones originales del selector (perfiles sin cuenta)
 
   function inyectarLogin() {
     const form = $('form-pin-login');
     if (!form || $('auth-nube')) return;
+    const sel = $('login-operator-select');
+    perfilesLocales = Array.from(sel.options).map((o) => ({ v: o.value, t: o.textContent }));
+
+    // Panel de email (se abre desde el botón "Email")
     const panel = document.createElement('div');
     panel.id = 'auth-nube';
-    panel.className = 'mt-[clamp(0.75rem,2.5dvh,1.5rem)] space-y-[clamp(0.5rem,1.4dvh,0.75rem)]';
+    panel.className = 'hidden mt-[clamp(0.75rem,2.5dvh,1.5rem)] space-y-2';
     panel.innerHTML = `
-      <div id="nube-quien" class="hidden">
-        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">¿Quién sos?</p>
-        <div id="nube-cuentas" class="space-y-1.5 max-h-[28dvh] overflow-y-auto"></div>
-      </div>
-      <div id="nube-botones" class="space-y-2">
-        <p id="nube-titulo-otra" class="hidden text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 pt-1">Otra cuenta</p>
-        <button type="button" id="nube-btn-google" class="${BTN_SEC}">${GOOGLE_SVG}<span>Continuar con Google</span></button>
-        <button type="button" id="nube-btn-email" class="${BTN_SEC}"><i data-lucide="mail" class="w-4 h-4 text-emerald-500"></i><span>Ingresar con email</span></button>
-      </div>
-      <form id="nube-form-email" class="hidden space-y-2" autocomplete="on">
+      <p class="text-sm font-semibold text-slate-900 dark:text-white text-center">Ingresar con email</p>
+      <form id="nube-form-email" class="space-y-2" autocomplete="on">
         <input id="nube-email" type="email" required autocomplete="username" placeholder="Tu email" class="${INPUT}" />
-        <input id="nube-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="Contraseña" class="${INPUT}" />
+        <input id="nube-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="Contraseña (6 o más)" class="${INPUT}" />
         <div class="grid grid-cols-2 gap-2">
           <button type="submit" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm cursor-pointer">Ingresar</button>
           <button type="button" id="nube-btn-crear" class="py-2.5 rounded-xl border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-sm cursor-pointer hover:bg-emerald-500/10">Crear cuenta</button>
         </div>
         <div class="flex items-center justify-between text-xs">
           <button type="button" id="nube-btn-olvido" class="text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer">¿Olvidaste la contraseña?</button>
-          <button type="button" id="nube-btn-volver-email" class="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">Volver</button>
+          <button type="button" id="nube-btn-volver-email" class="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">← Volver al PIN</button>
         </div>
       </form>
-      <p id="nube-msg" class="hidden text-xs text-center text-slate-500 dark:text-slate-400"></p>
-      <div class="text-center pt-1">
-        <button type="button" id="nube-btn-local" class="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline-offset-2 hover:underline cursor-pointer">Usar sin cuenta (solo en este dispositivo)</button>
-      </div>`;
+      <p id="nube-msg" class="hidden text-xs text-center text-slate-500 dark:text-slate-400"></p>`;
     form.parentNode.insertBefore(panel, form);
 
-    // Encabezado de la cuenta para el desbloqueo con PIN
-    const cab = document.createElement('div');
-    cab.id = 'nube-desbloqueo';
-    cab.className = 'hidden flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800';
-    form.insertBefore(cab, form.firstElementChild);
-    // Botón de huella y enlaces del modo cuenta
-    const pie = document.createElement('div');
-    pie.id = 'nube-pie-pin';
-    pie.className = 'hidden space-y-2';
-    pie.innerHTML = `<button type="button" id="nube-btn-bio" class="hidden ${BTN_SEC}"><i data-lucide="fingerprint" class="w-4 h-4 text-emerald-500"></i><span>Usar huella o rostro</span></button>
-      <div class="flex items-center justify-between text-xs">
-        <button type="button" id="nube-btn-otro" class="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">← Elegir otra persona</button>
-        <button type="button" id="nube-btn-olvido-pin" class="text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer">Olvidé mi PIN</button>
+    // Debajo del botón Ingresar: huella, mensajes y la cuenta en la nube (opcional)
+    const extra = document.createElement('div');
+    extra.id = 'nube-extra';
+    extra.className = 'space-y-[clamp(0.4rem,1.1dvh,0.6rem)]';
+    extra.innerHTML = `
+      <button type="button" id="nube-btn-bio" class="hidden ${BTN_SEC}"><i data-lucide="fingerprint" class="w-4 h-4 text-emerald-500"></i><span>Usar huella o rostro</span></button>
+      <p id="nube-msg-pin" class="hidden text-xs text-center text-slate-500 dark:text-slate-400"></p>
+      <div class="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"><span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>Cuenta en la nube (opcional)<span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="nube-btn-google" class="${BTN_SEC}">${GOOGLE_SVG}<span>Google</span></button>
+        <button type="button" id="nube-btn-email" class="${BTN_SEC}"><i data-lucide="mail" class="w-4 h-4 text-emerald-500"></i><span>Email</span></button>
       </div>`;
-    form.appendChild(pie);
-    const volverLocal = document.createElement('div');
-    volverLocal.id = 'nube-volver-local';
-    volverLocal.className = 'text-center';
-    volverLocal.innerHTML = '<button type="button" class="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer">← Ingresar con mi cuenta</button>';
-    form.appendChild(volverLocal);
+    const enviarBtn = form.querySelector('button[type=submit]');
+    enviarBtn.parentNode.insertBefore(extra, enviarBtn.nextSibling);
+    // Enlaces de la fila de abajo: "Cambiar PIN" (sin cuenta) u "Olvidé mi PIN" (cuenta)
+    const filaCambiar = $('tab-pin-config') ? $('tab-pin-config').parentElement : null;
+    if (filaCambiar) {
+      filaCambiar.classList.add('flex', 'items-center', 'justify-center', 'gap-4');
+      const olv = document.createElement('button');
+      olv.type = 'button'; olv.id = 'nube-btn-olvido-pin';
+      olv.className = 'hidden text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer';
+      olv.textContent = 'Olvidé mi PIN';
+      filaCambiar.appendChild(olv);
+    }
 
+    sel.addEventListener('change', alElegirPerfil);
     $('nube-btn-google').onclick = ingresarGoogle;
-    $('nube-btn-email').onclick = () => { $('nube-form-email').classList.remove('hidden'); $('nube-botones').classList.add('hidden'); $('nube-quien').classList.add('hidden'); setTimeout(() => $('nube-email').focus(), 30); };
-    $('nube-btn-volver-email').onclick = () => mostrarVista('nube');
+    $('nube-btn-email').onclick = () => mostrarVista('email');
+    $('nube-btn-volver-email').onclick = () => mostrarVista('inicio');
     $('nube-form-email').onsubmit = (e) => { e.preventDefault(); ingresarEmail(false); };
     $('nube-btn-crear').onclick = () => ingresarEmail(true);
     $('nube-btn-olvido').onclick = olvideContrasena;
-    $('nube-btn-local').onclick = () => mostrarVista('local');
-    volverLocal.querySelector('button').onclick = () => mostrarVista('nube');
     $('nube-btn-bio').onclick = desbloquearConBio;
-    $('nube-btn-otro').onclick = () => { desbloqueoUid = null; mostrarVista('nube'); };
     $('nube-btn-olvido-pin').onclick = async () => {
       const c = cuenta(desbloqueoUid); if (!c) return;
       delete c.pin; guardarCuenta(c);
@@ -542,103 +541,86 @@
       toast('Ingresá con tu cuenta para elegir un PIN nuevo.', 'info');
       pedirIngreso(c);
     };
+    // Mantener el perfil elegido (también los perfiles sin cuenta)
+    form.addEventListener('submit', () => { try { localStorage.setItem(ULTIMO_PERFIL_KEY, sel.value); } catch (e) {} }, true);
   }
 
-  function modoFormularioPin(modo) {
+  function pintarPerfiles() {
     const sel = $('login-operator-select');
-    const filaPerfil = sel ? sel.closest('div.flex') : null;
-    const cambiar = $('tab-pin-config') ? $('tab-pin-config').parentElement : null;
-    if (filaPerfil) filaPerfil.classList.toggle('hidden', modo === 'nube');
-    if (cambiar) cambiar.classList.toggle('hidden', modo === 'nube');
-    if ($('nube-desbloqueo')) $('nube-desbloqueo').classList.toggle('hidden', modo !== 'nube');
-    if ($('nube-pie-pin')) $('nube-pie-pin').classList.toggle('hidden', modo !== 'nube');
-    if ($('nube-volver-local')) $('nube-volver-local').classList.toggle('hidden', modo !== 'local');
+    if (!sel || !perfilesLocales) return;
+    const l = cuentas();
+    let html = '';
+    if (l.length) html += '<optgroup label="Mi cuenta en la nube">' + l.map((c) => `<option value="nube:${escH(c.uid)}">${escH(nombreDe(c))}</option>`).join('') + '</optgroup><optgroup label="Sin cuenta (este dispositivo)">';
+    html += perfilesLocales.map((o) => `<option value="${escH(o.v)}">${escH(o.t)}</option>`).join('');
+    if (l.length) html += '</optgroup>';
+    const antes = sel.value;
+    sel.innerHTML = html;
+    let ult = null; try { ult = localStorage.getItem(ULTIMO_PERFIL_KEY); } catch (e) {}
+    const quiero = desbloqueoUid ? 'nube:' + desbloqueoUid : (ult || antes);
+    if (Array.from(sel.options).some((o) => o.value === quiero)) sel.value = quiero;
+    alElegirPerfil();
+  }
+
+  function alElegirPerfil() {
+    const sel = $('login-operator-select'); if (!sel) return;
+    const v = sel.value || '';
+    const c = v.startsWith('nube:') ? cuenta(v.slice(5)) : null;
+    desbloqueoUid = c ? c.uid : null;
+    $('nube-btn-bio').classList.toggle('hidden', !(c && c.bio));
+    $('nube-btn-olvido-pin').classList.toggle('hidden', !c);
+    $('tab-pin-config').classList.toggle('hidden', !!c);
+    mostrarMsg('');
+    if (c && authResuelto && (!usuarioFB || usuarioFB.uid !== c.uid)) mostrarMsg(c.proveedor === 'google' ? 'Esta cuenta pide ingresar de nuevo: tocá «Google».' : 'Esta cuenta pide ingresar de nuevo: tocá «Email».');
+    else if (c && !c.pin) mostrarMsg('Ingresá con tu cuenta para elegir tu PIN.');
   }
 
   function mostrarVista(v) {
     inyectarLogin();
     const panel = $('auth-nube'); if (!panel) return;
-    $('form-pin-config') && $('form-pin-config').classList.add('hidden');
-    if (v === 'local') {
-      desbloqueoUid = null;
-      panel.classList.add('hidden');
-      $('form-pin-login').classList.remove('hidden');
-      modoFormularioPin('local');
-    } else if (v === 'pin') {
-      panel.classList.add('hidden');
-      $('form-pin-login').classList.remove('hidden');
-      modoFormularioPin('nube');
-    } else {
+    if ($('form-pin-config')) $('form-pin-config').classList.add('hidden');
+    if (v === 'email') {
       panel.classList.remove('hidden');
       $('form-pin-login').classList.add('hidden');
-      $('nube-form-email').classList.add('hidden');
-      $('nube-botones').classList.remove('hidden');
-      pintarLogin();
+      const c = cuenta(desbloqueoUid);
+      if (c && c.email && !$('nube-email').value) $('nube-email').value = c.email;
+      setTimeout(() => ($('nube-email').value ? $('nube-pass') : $('nube-email')).focus(), 30);
+    } else {
+      panel.classList.add('hidden');
+      $('form-pin-login').classList.remove('hidden');
+      pintarPerfiles();
     }
     iconos();
   }
-
-  function pintarLogin() {
-    if (!$('auth-nube')) return;
-    const l = cuentas();
-    $('nube-quien').classList.toggle('hidden', !l.length || !$('nube-form-email').classList.contains('hidden'));
-    $('nube-titulo-otra').classList.toggle('hidden', !l.length);
-    $('nube-cuentas').innerHTML = l.map((c) => {
-      const conSesion = usuarioFB && usuarioFB.uid === c.uid;
-      const av = c.foto ? `<img src="${escH(c.foto)}" alt="" referrerpolicy="no-referrer" class="w-9 h-9 rounded-full object-cover" />` : `<span class="w-9 h-9 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">${escH(iniciales(c))}</span>`;
-      return `<button type="button" data-uid="${escH(c.uid)}" class="nube-cuenta w-full flex items-center gap-3 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-left cursor-pointer transition">
-        ${av}<span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-900 dark:text-white truncate">${escH(nombreDe(c))}</span><span class="block text-[11px] text-slate-500 dark:text-slate-400 truncate">${escH(c.email || '')}</span></span>
-        <i data-lucide="${conSesion ? (c.bio ? 'fingerprint' : 'lock-keyhole') : 'log-in'}" class="w-4 h-4 text-emerald-500 shrink-0"></i></button>`;
-    }).join('');
-    $('nube-cuentas').querySelectorAll('.nube-cuenta').forEach((b) => { b.onclick = () => elegirCuenta(b.dataset.uid); });
-    const r = resumenSinCuenta();
-    $('nube-btn-local').textContent = r ? 'Seguir sin cuenta (los datos de este dispositivo)' : 'Usar sin cuenta (solo en este dispositivo)';
-    if (A === null && fbListo && authResuelto) mostrarMsg('Sin conexión con la nube: podés seguir sin cuenta o con tu PIN.');
-    iconos();
-  }
-
-  function elegirCuenta(uid) {
-    const c = cuenta(uid); if (!c) return;
-    if (authResuelto && usuarioFB && usuarioFB.uid === uid && c.pin) {
-      desbloqueoUid = uid;
-      const av = c.foto ? `<img src="${escH(c.foto)}" alt="" referrerpolicy="no-referrer" class="w-10 h-10 rounded-full object-cover" />` : `<span class="w-10 h-10 rounded-full bg-emerald-600 text-white text-sm font-bold flex items-center justify-center">${escH(iniciales(c))}</span>`;
-      $('nube-desbloqueo').innerHTML = `${av}<span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-900 dark:text-white truncate">${escH(nombreDe(c))}</span><span class="block text-[11px] text-slate-500 dark:text-slate-400 truncate">Ingresá tu PIN</span></span>`;
-      $('nube-btn-bio').classList.toggle('hidden', !c.bio);
-      $('pin-input').value = '';
-      mostrarVista('pin');
-      if (c.bio) setTimeout(desbloquearConBio, 250);
-      return;
-    }
-    if (!authResuelto) { mostrarMsg('Conectando…'); cargarFirebase().then(() => setTimeout(() => elegirCuenta(uid), 50)); return; }
-    pedirIngreso(c);
-  }
+  function pintarLogin() { if ($('auth-nube') && $('auth-nube').classList.contains('hidden')) pintarPerfiles(); }
 
   function pedirIngreso(c) {
-    desbloqueoUid = null;
-    mostrarVista('nube');
-    if (c.proveedor === 'google') { mostrarMsg(`Tocá «Continuar con Google» y elegí ${c.email}.`); return; }
-    $('nube-form-email').classList.remove('hidden');
-    $('nube-botones').classList.add('hidden');
-    $('nube-quien').classList.add('hidden');
+    desbloqueoUid = c.uid;
+    if (c.proveedor === 'google') { mostrarVista('inicio'); mostrarMsg(`Tocá «Google» y elegí ${c.email}.`); return; }
     $('nube-email').value = c.email || '';
+    mostrarVista('email');
     mostrarMsg('Ingresá tu contraseña para abrir tu cuenta en este dispositivo.');
-    setTimeout(() => $('nube-pass').focus(), 30);
   }
 
   function mostrarMsg(t, error) {
-    const m = $('nube-msg'); if (!m) return;
-    m.textContent = t || '';
-    m.classList.toggle('hidden', !t);
-    m.classList.toggle('text-rose-500', !!error);
+    ['nube-msg', 'nube-msg-pin'].forEach((id) => {
+      const m = $(id); if (!m) return;
+      m.textContent = t || '';
+      m.classList.toggle('hidden', !t);
+      m.classList.toggle('text-rose-500', !!error);
+    });
   }
 
-  async function ingresarGoogle() {
-    mostrarMsg('Abriendo Google…');
-    const a = await cargarFirebase();
-    if (!a) { mostrarMsg('No hay conexión con la nube. Probá de nuevo con internet.', true); return; }
+  // Google: la ventana se abre directo desde el toque (si no, el navegador la bloquea)
+  function ingresarGoogle() {
+    if (!A) {
+      mostrarMsg('Conectando con la nube…');
+      cargarFirebase().then((a) => mostrarMsg(a ? 'Listo: tocá «Google» otra vez.' : 'No hay conexión con la nube. Probá con internet.', !a));
+      return;
+    }
     sessionStorage.setItem(INTENTO_KEY, '1');
-    try { await a.google(); }
-    catch (e) { sessionStorage.removeItem(INTENTO_KEY); mostrarMsg(mensajeAuth(e), true); }
+    mostrarMsg('Elegí tu cuenta en la ventana de Google…');
+    A.google().then(() => { if (!usuarioFB) mostrarMsg('Preparando tu cuenta…'); })
+      .catch((e) => { sessionStorage.removeItem(INTENTO_KEY); mostrarMsg(mensajeAuth(e), !['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e && e.code)); });
   }
 
   async function ingresarEmail(crear) {
@@ -707,7 +689,7 @@
           <button type="submit" class="flex-[2] py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">Guardar y entrar</button>
         </div>
       </form>`);
-    $('nf-cancelar').onclick = async () => { cerrar('modal-nube-ficha'); if (A) { try { await A.salir(); } catch (e) {} } mostrarVista('nube'); };
+    $('nf-cancelar').onclick = async () => { cerrar('modal-nube-ficha'); if (A) { try { await A.salir(); } catch (e) {} } mostrarVista('inicio'); };
     m.querySelector('form').onsubmit = async (e) => {
       e.preventDefault();
       const pin = $('nf-pin').value.trim(), pin2 = $('nf-pin2').value.trim();
@@ -751,7 +733,7 @@
         <p class="text-sm text-slate-300 mb-5">Con una cuenta (Google o email) tus datos se guardan en tu nube privada y los ves en todos tus dispositivos. Nadie más los ve.</p>
         <button type="button" id="ncu-ingresar" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer flex items-center justify-center gap-2"><i data-lucide="cloud" class="w-4 h-4"></i> Ingresar o crear mi cuenta</button>`);
       $('ncu-x').onclick = () => cerrar('modal-nube-cuenta');
-      $('ncu-ingresar').onclick = () => { cerrar('modal-nube-cuenta'); auditar('Salida del sistema'); activeOperator = null; sessionStorage.removeItem(SESSION_STORAGE_KEY); $('main-app-shell').classList.add('hidden'); $('auth-screen').classList.remove('hidden'); mostrarVista('nube'); };
+      $('ncu-ingresar').onclick = () => { cerrar('modal-nube-cuenta'); auditar('Salida del sistema'); activeOperator = null; sessionStorage.removeItem(SESSION_STORAGE_KEY); $('main-app-shell').classList.add('hidden'); $('auth-screen').classList.remove('hidden'); mostrarVista('inicio'); };
       return m;
     }
     const bio = await bioDisponible();
@@ -837,17 +819,19 @@
     inyectarLogin();
     const uidSesion = sessionStorage.getItem(SESSION_UID_KEY);
     if (uidSesion && activeOperator) uidActivo = null; // se confirma cuando Firebase responde (alCambiarAuth)
-    if ($('auth-screen') && !$('auth-screen').classList.contains('hidden')) mostrarVista('nube');
+    mostrarVista('inicio');
     actualizarEstado();
     cargarFirebase();
   }
 
   window.HashishiNube = {
-    mostrarLogin: () => mostrarVista('nube'),
+    mostrarLogin: () => mostrarVista('inicio'),
     alGuardar, alAuditar, enDesbloqueo, desbloquearConPin, bloquear, abrirCuenta, cerrarSesionCuenta,
     activa: () => !!uidActivo || !!sessionStorage.getItem(SESSION_UID_KEY),
     estado: () => ({ uid: uidActivo, listo, pendientes, enLinea, clave: STORAGE_KEY }),
     _unir: unir
   };
+  // La pantalla de ingreso se arma enseguida (sin esperar a que cargue todo) para que no parpadee
+  try { inyectarLogin(); pintarPerfiles(); } catch (e) {}
   if (document.readyState === 'complete') iniciar(); else window.addEventListener('load', iniciar);
 })();
