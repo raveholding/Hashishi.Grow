@@ -5,7 +5,9 @@
    - Sin cuenta, la app sigue funcionando como antes (solo en ese dispositivo).
    Firestore: usuarios/{uid}            → ficha (nombre, apellido, celular, email)
               usuarios/{uid}/items/{c}__{id} → { c, j (JSON del registro), t, dev }
-              usuarios/{uid}/auditoria/{id}  → registros de auditoría (solo se agregan) */
+              usuarios/{uid}/auditoria/{id}  → registros de auditoría (solo se agregan)
+              salas/{sid}                    → sala compartida { dueno, nombre, correos[], lectores[] }
+              salas/{sid}/items/{c}__{id}    → la sala, sus plantas, su bitácora y sus recordatorios */
 (function () {
   'use strict';
 
@@ -34,7 +36,11 @@
   let desbloqueoUid = null; // cuenta elegida en "¿Quién sos?" esperando PIN / huella
   let cancelarEscucha = null;
   let listo = false;       // ya se hizo la primera unión con el servidor
-  let ultimoRemoto = null; // último mapa de la nube recibido
+  let ambitos = {};        // { personal | sid: { listo, remoto, cancelar } }
+  let compartidas = {};    // salas compartidas que puedo ver: { sid: { dueno, nombre, correos, lectores } }
+  let salasEstado = 'cargando'; // cargando | ok | no-disponible
+  let cancelarSalas = null;
+  const cerrandose = new Set(); // salas que estoy dejando de compartir
   let aplicandoRemoto = false;
   let pendientes = 0;
   let enLinea = navigator.onLine !== false;
@@ -91,7 +97,7 @@
     let db;
     try { db = fs.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
     catch (e) { db = fs.getFirestore(app); }
-    const items = (uid) => fs.collection(db, 'usuarios', uid, 'items');
+    const itemsDe = (amb) => amb.tipo === 'sala' ? fs.collection(db, 'salas', amb.id, 'items') : fs.collection(db, 'usuarios', amb.id, 'items');
     return {
       onAuth: (cb) => authM.onAuthStateChanged(auth, cb),
       google() {
@@ -99,28 +105,49 @@
         return authM.signInWithPopup(auth, p);
       },
       email: (em, pw) => authM.signInWithEmailAndPassword(auth, em, pw),
-      async crear(em, pw) { const r = await authM.createUserWithEmailAndPassword(auth, em, pw); try { await authM.sendEmailVerification(r.user); } catch (e) {} },
+      async crear(em, pw) { const r = await authM.createUserWithEmailAndPassword(auth, em, pw); try { await authM.sendEmailVerification(r.user); } catch (e) {} return r; },
+      reenviarVerificacion: () => authM.sendEmailVerification(auth.currentUser),
+      async revisarVerificacion() { await auth.currentUser.reload(); if (auth.currentUser.emailVerified) await auth.currentUser.getIdToken(true); return auth.currentUser; },
       restablecer: (em) => authM.sendPasswordResetEmail(auth, em),
       salir: () => authM.signOut(auth),
       async leerFicha(uid) { const d = await fs.getDoc(fs.doc(db, 'usuarios', uid)); return d.exists() ? d.data() : null; },
       guardarFicha: (uid, f) => fs.setDoc(fs.doc(db, 'usuarios', uid), Object.assign({}, f, { actualizado: fs.serverTimestamp() }), { merge: true }),
-      escuchar(uid, cb, err) {
-        return fs.onSnapshot(items(uid), { includeMetadataChanges: true }, (snap) => {
+      // amb: { tipo: 'personal', id: uid } o { tipo: 'sala', id: sid }
+      escuchar(amb, cb, err) {
+        return fs.onSnapshot(itemsDe(amb), { includeMetadataChanges: true }, (snap) => {
           const mapa = {};
           snap.docs.forEach((d) => { const x = d.data(); if (x && typeof x.j === 'string') mapa[d.id] = x.j; });
           cb({ mapa, desdeCache: snap.metadata.fromCache, pendiente: snap.metadata.hasPendingWrites });
         }, err);
       },
-      async escribir(uid, ops) {
+      async escribir(amb, ops) {
         for (let i = 0; i < ops.length; i += 400) {
           const b = fs.writeBatch(db);
           ops.slice(i, i + 400).forEach((o) => {
-            const ref = fs.doc(items(uid), o.k);
+            const ref = fs.doc(itemsDe(amb), o.k);
             if (o.borrar) b.delete(ref); else b.set(ref, { c: o.c, j: o.j, t: Date.now(), dev: idDispositivo() });
           });
           await b.commit();
         }
       },
+      // Salas compartidas: las mías y las que otros compartieron con mi email
+      escucharSalas(uid, email, cb, err) {
+        const partes = [null, null];
+        const col = fs.collection(db, 'salas');
+        const consultas = [fs.where('dueno', '==', uid)];
+        if (email) consultas.push(fs.where('correos', 'array-contains', email)); else partes[1] = { m: {}, cache: false };
+        const bajas = consultas.map((w, i) => fs.onSnapshot(fs.query(col, w), { includeMetadataChanges: true }, (snap) => {
+          const m = {};
+          snap.docs.forEach((d) => { if (!(d.metadata.hasPendingWrites && !(d.id in (partes[i] ? partes[i].m : {})))) m[d.id] = d.data(); });
+          partes[i] = { m, cache: snap.metadata.fromCache };
+          if (partes[0] && partes[1]) cb({ salas: Object.assign({}, partes[1].m, partes[0].m), desdeCache: partes[0].cache || partes[1].cache });
+        }, err));
+        return () => bajas.forEach((f) => f());
+      },
+      guardarSala: (sid, d) => fs.setDoc(fs.doc(db, 'salas', sid), d),
+      actualizarSala: (sid, d) => fs.updateDoc(fs.doc(db, 'salas', sid), d),
+      quitarmeDeSala: (sid, email) => fs.updateDoc(fs.doc(db, 'salas', sid), { correos: fs.arrayRemove(email), lectores: fs.arrayRemove(email) }),
+      borrarSala: (sid) => fs.deleteDoc(fs.doc(db, 'salas', sid)),
       async auditoria(uid, entradas) {
         for (let i = 0; i < entradas.length; i += 400) {
           const b = fs.writeBatch(db);
@@ -151,23 +178,43 @@
 
   // ==================== Sincronización ====================
   const sanear = (id) => String(id).replace(/[\/\s]/g, '_').slice(0, 300);
-  function mapaLocal() {
-    const m = {};
+  // Cada registro va a un solo lugar: "personal" (mi nube) o una sala compartida (sid).
+  // Las plantas, la bitácora y los recordatorios siguen a su sala.
+  function mapasLocales() {
+    const mapas = { personal: {} };
+    const salaDe = {}, loteDe = {};
+    (appState.salas || []).forEach((x) => { if (x && x.compartida && x.compartida.id) salaDe[x.id] = x.compartida.id; });
+    (appState.lotes || []).forEach((l) => { if (l && salaDe[l.salaId]) loteDe[l.id] = salaDe[l.salaId]; });
     COLECCIONES.forEach((c) => (appState[c] || []).forEach((it) => {
       if (!it || typeof it !== 'object') return;
       if (it.id == null || it.id === '') it.id = c.slice(0, 3).toUpperCase() + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      m[c + '__' + sanear(it.id)] = JSON.stringify(it);
+      let amb = 'personal';
+      if (c === 'salas') amb = salaDe[it.id] || amb;
+      else if (c === 'lotes') amb = loteDe[it.id] || amb;
+      else if (c === 'trazabilidad' || c === 'recordatorios') amb = loteDe[it.loteId] || amb;
+      (mapas[amb] = mapas[amb] || {})[c + '__' + sanear(it.id)] = JSON.stringify(it);
     }));
-    m['config__app'] = JSON.stringify(appState.config || {});
-    return m;
+    mapas.personal['config__app'] = JSON.stringify(appState.config || {});
+    return mapas;
   }
-  function sombra() { try { return JSON.parse(localStorage.getItem(SOMBRA_PREFIX + uidActivo) || '{}') || {}; } catch (e) { return {}; } }
-  function guardarSombra(s) { try { localStorage.setItem(SOMBRA_PREFIX + uidActivo, JSON.stringify(s)); } catch (e) {} }
+  const claveSombra = (amb) => SOMBRA_PREFIX + uidActivo + (amb === 'personal' ? '' : '__' + amb);
+  function sombra(amb) { try { return JSON.parse(localStorage.getItem(claveSombra(amb)) || '{}') || {}; } catch (e) { return {}; } }
+  function guardarSombra(amb, s) { try { localStorage.setItem(claveSombra(amb), JSON.stringify(s)); } catch (e) {} }
+
+  // Un registro que se está mudando a una sala compartida todavía no lista no se borra del lugar anterior
+  function mudandose(k, amb, mapas) {
+    return Object.keys(mapas).some((o) => o !== amb && k in mapas[o] && !(ambitos[o] && ambitos[o].listo));
+  }
+
+  // La sala compartida entera desapareció de acá (borrar todo, importar un respaldo): no se borra para los demás
+  const faltaSala = (amb, L, S) => amb !== 'personal' && !Object.keys(L).some((k) => k.startsWith('salas__')) && Object.keys(S).some((k) => k.startsWith('salas__'));
 
   // Unión de tres vías: dispositivo, nube y la última versión que ambos compartían.
-  function unir(remoto) {
-    const L = mapaLocal(), S = sombra();
+  function unir(amb, remoto) {
+    const mapas = mapasLocales(), L = mapas[amb] || {}, S = sombra(amb);
     const subir = [], cambiosLocales = {};
+    if (esLector(amb)) { reponer(amb, remoto); return; }
+    if (faltaSala(amb, L, S)) Object.keys(S).forEach((k) => { delete S[k]; });
     const claves = new Set([...Object.keys(L), ...Object.keys(remoto), ...Object.keys(S)]);
     claves.forEach((k) => {
       const l = L[k], r = remoto[k], s = S[k];
@@ -180,17 +227,19 @@
         if (s && hl === s) { cambiosLocales[k] = null; delete S[k]; } // se borró en otro dispositivo
         else { subir.push({ k, j: l }); S[k] = hl; }                    // nuevo acá
       } else if (r != null) {
-        if (s && hr === s) { subir.push({ k, borrar: true }); delete S[k]; } // se borró acá
-        else { cambiosLocales[k] = r; S[k] = hr; }                      // nuevo en la nube
+        if (s) {
+          if (mudandose(k, amb, mapas)) return;
+          if (hr === s) { subir.push({ k, borrar: true }); delete S[k]; } // se borró acá
+          else { cambiosLocales[k] = r; S[k] = hr; }
+        } else { cambiosLocales[k] = r; S[k] = hr; }                    // nuevo en la nube
       } else delete S[k];
     });
-    guardarSombra(S);
-    if (Object.keys(cambiosLocales).length) aplicarCambios(cambiosLocales);
-    if (subir.length) enviar(subir);
+    guardarSombra(amb, S);
+    if (Object.keys(cambiosLocales).length) aplicarCambios(cambiosLocales, amb);
+    if (subir.length) enviar(amb, subir);
   }
 
-  function aplicarCambios(cambios) {
-    const st = JSON.parse(JSON.stringify(appState));
+  function aplicarA(st, cambios, amb) {
     Object.keys(cambios).forEach((k) => {
       const i = k.indexOf('__'), col = k.slice(0, i), id = k.slice(i + 2), val = cambios[k];
       if (col === 'config') { if (val != null) st.config = JSON.parse(val); return; }
@@ -200,29 +249,74 @@
       if (val == null) { if (pos >= 0) arr.splice(pos, 1); }
       else if (pos >= 0) arr[pos] = JSON.parse(val);
       else arr.unshift(JSON.parse(val));
+      if (col === 'trazabilidad' && val != null && pos < 0) arr.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
     });
+    return st;
+  }
+  function aplicarCambios(cambios, amb) {
+    // También se aplica a la pila de "Deshacer", para que deshacer algo mío no borre lo que cargó otra persona
+    [undoStack, redoStack].forEach((pila) => pila.forEach((e) => { try { e.json = JSON.stringify(aplicarA(JSON.parse(e.json), cambios, amb)); } catch (err) {} }));
+    const st = aplicarA(JSON.parse(JSON.stringify(appState)), cambios, amb);
     aplicandoRemoto = true;
     try { applyStateJSON(JSON.stringify(st)); } finally { aplicandoRemoto = false; }
   }
 
-  function enviar(ops) {
+  // "Solo ver": lo que llega de la nube manda siempre
+  function reponer(amb, remoto) {
+    const L = mapasLocales()[amb] || {}, S = sombra(amb), cambios = {};
+    new Set([...Object.keys(L), ...Object.keys(remoto)]).forEach((k) => {
+      if (remoto[k] == null) cambios[k] = null;
+      else if (L[k] !== remoto[k] && !(S[k] && S[k] === hash(L[k] || '') && S['r:' + k] === hash(remoto[k]))) cambios[k] = remoto[k];
+    });
+    if (Object.keys(cambios).length) aplicarCambios(cambios, amb);
+    const N = mapasLocales()[amb] || {}, S2 = {};
+    Object.keys(N).forEach((k) => { S2[k] = hash(N[k]); if (remoto[k] != null) S2['r:' + k] = hash(remoto[k]); });
+    guardarSombra(amb, S2);
+  }
+
+  function enviar(amb, ops) {
     if (!A || !uidActivo) return;
-    const uid = uidActivo;
+    const destino = amb === 'personal' ? { tipo: 'personal', id: uidActivo } : { tipo: 'sala', id: amb };
     ops.forEach((o) => { if (!o.c) o.c = o.k.split('__')[0]; });
     pendientes++; actualizarEstado();
-    A.escribir(uid, ops)
-      .catch((e) => { console.warn('No se pudo subir a la nube', e); toast('No se pudo guardar en la nube: ' + (e.code === 'permission-denied' ? 'sin permiso' : (e.message || e)), 'warning'); })
+    A.escribir(destino, ops)
+      .catch((e) => {
+        console.warn('No se pudo subir a la nube', e);
+        if (amb !== 'personal' && !compartidas[amb]) return; // la sala se dejó de compartir mientras se guardaba
+        toast('No se pudo guardar en la nube: ' + (e.code === 'permission-denied' ? 'sin permiso' : (e.message || e)), 'warning');
+      })
       .finally(() => { pendientes = Math.max(0, pendientes - 1); actualizarEstado(); });
   }
 
   function alGuardar() {
-    if (aplicandoRemoto || !uidActivo || !listo || !A) return;
-    const L = mapaLocal(), S = sombra(), subir = [];
-    Object.keys(L).forEach((k) => { const h = hash(L[k]); if (S[k] !== h) { subir.push({ k, j: L[k] }); S[k] = h; } });
-    Object.keys(S).forEach((k) => { if (!(k in L)) { subir.push({ k, borrar: true }); delete S[k]; } });
-    if (!subir.length) return;
-    guardarSombra(S);
-    enviar(subir);
+    if (aplicandoRemoto || !uidActivo || !A) return;
+    const mapas = mapasLocales();
+    let soloVer = false;
+    Object.keys(ambitos).forEach((amb) => {
+      if (!ambitos[amb].listo) return;
+      const L = mapas[amb] || {}, S = sombra(amb), subir = [];
+      if (esLector(amb)) {
+        const claves = Object.keys(S).filter((k) => !k.startsWith('r:'));
+        if (Object.keys(L).some((k) => S[k] !== hash(L[k])) || claves.some((k) => !(k in L))) {
+          soloVer = true;
+          guardarSombra(amb, {});
+          setTimeout(() => { if (ambitos[amb] && ambitos[amb].remoto) reponer(amb, ambitos[amb].remoto); }, 0);
+        }
+        return;
+      }
+      if (faltaSala(amb, L, S)) {
+        guardarSombra(amb, {});
+        setTimeout(() => { if (ambitos[amb] && ambitos[amb].remoto) unir(amb, ambitos[amb].remoto); }, 0);
+        toast('Las salas compartidas no se borran así: usá «Dejar de compartir».', 'warning');
+        return;
+      }
+      Object.keys(L).forEach((k) => { const h = hash(L[k]); if (S[k] !== h) { subir.push({ k, j: L[k] }); S[k] = h; } });
+      Object.keys(S).forEach((k) => { if (!(k in L) && !mudandose(k, amb, mapas)) { subir.push({ k, borrar: true }); delete S[k]; } });
+      if (!subir.length) return;
+      guardarSombra(amb, S);
+      enviar(amb, subir);
+    });
+    if (soloVer) toast('En esa sala tenés permiso de solo ver: el cambio no se guardó.', 'warning');
   }
 
   function alAuditar(e) {
@@ -230,29 +324,84 @@
     A.auditoria(uidActivo, [e]).catch(() => {});
   }
 
+  function abrirAmbito(uid, amb) {
+    if (ambitos[amb]) return;
+    const yo = ambitos[amb] = { listo: false, remoto: null, cancelar: null };
+    const destino = amb === 'personal' ? { tipo: 'personal', id: uid } : { tipo: 'sala', id: amb };
+    yo.cancelar = A.escuchar(destino, (snap) => {
+      if (uid !== uidActivo || ambitos[amb] !== yo) return;
+      yo.remoto = snap.mapa;
+      if (!yo.listo) {
+        if (snap.desdeCache) { actualizarEstado(); return; } // la primera unión espera la respuesta del servidor
+        yo.listo = true;
+        if (amb === 'personal') listo = true;
+        unir(amb, snap.mapa);
+        if (amb === 'personal') despuesDePrimeraUnion(uid); else alGuardar();
+      } else if (!snap.pendiente) unir(amb, snap.mapa);
+      actualizarEstado();
+    }, (err) => {
+      console.warn('Escucha de la nube', amb, err);
+      if (ambitos[amb] !== yo) return;
+      delete ambitos[amb];
+      if (amb !== 'personal') setTimeout(() => { if (uid === uidActivo && compartidas[amb]) abrirAmbito(uid, amb); }, 4000);
+      actualizarEstado();
+    });
+  }
+  function cerrarAmbito(amb) {
+    const x = ambitos[amb]; if (!x) return;
+    delete ambitos[amb];
+    if (x.cancelar) { try { x.cancelar(); } catch (e) {} }
+  }
+
   function iniciarSync(uid) {
     detenerSync();
-    listo = false; ultimoRemoto = null; auditoriaDescargada = false;
+    auditoriaDescargada = false;
     actualizarEstado();
-    cancelarEscucha = A.escuchar(uid, (snap) => {
+    abrirAmbito(uid, 'personal');
+    const email = (usuarioFB && usuarioFB.email) || '';
+    if (A.escucharSalas) cancelarSalas = A.escucharSalas(uid, usuarioFB && usuarioFB.emailVerified ? email : '', (r) => {
       if (uid !== uidActivo) return;
-      ultimoRemoto = snap.mapa;
-      if (!listo) {
-        if (snap.desdeCache && enLinea) return; // esperar la respuesta del servidor antes de la primera unión
-        if (snap.desdeCache && !enLinea) { actualizarEstado(); return; }
-        listo = true;
-        unir(snap.mapa);
-        actualizarEstado();
-        despuesDePrimeraUnion(uid);
-        return;
-      }
-      if (!snap.pendiente) unir(snap.mapa);
-      actualizarEstado();
-    }, (err) => { console.warn('Escucha de la nube', err); actualizarEstado(); });
+      const antes = compartidas;
+      cerrandose.forEach((sid) => { delete r.salas[sid]; });
+      compartidas = r.salas;
+      Object.keys(compartidas).forEach((sid) => {
+        const era = antes[sid], es = compartidas[sid];
+        if (!ambitos[sid]) {
+          abrirAmbito(uid, sid);
+          if (es.dueno !== uid && !localStorage.getItem(SOMBRA_PREFIX + uid + '__' + sid)) toast(`${es.duenoNombre || 'Alguien'} compartió con vos la sala «${es.nombre}»`, 'success');
+        } else if (era && es.dueno !== uid && (era.lectores || []).includes(email) !== (es.lectores || []).includes(email)) {
+          guardarSombra(sid, {}); // cambió mi permiso
+          if (ambitos[sid].listo && ambitos[sid].remoto) reponer(sid, ambitos[sid].remoto);
+          if (!esLector(sid)) { const N = mapasLocales()[sid] || {}, S = {}; Object.keys(N).forEach((k) => { S[k] = hash(N[k]); }); guardarSombra(sid, S); }
+        }
+      });
+      if (!r.desdeCache) { salasEstado = 'ok'; limpiarSalasPerdidas(uid); }
+      try { renderSalasYLotes(); } catch (e) {}
+      pintarCompartir();
+    }, (err) => { console.warn('Salas compartidas no disponibles', err); salasEstado = 'no-disponible'; pintarCompartir(); });
   }
   function detenerSync() {
-    if (cancelarEscucha) { try { cancelarEscucha(); } catch (e) {} }
-    cancelarEscucha = null; listo = false;
+    Object.keys(ambitos).forEach(cerrarAmbito);
+    if (cancelarSalas) { try { cancelarSalas(); } catch (e) {} }
+    cancelarSalas = null; compartidas = {}; salasEstado = 'cargando'; listo = false;
+  }
+
+  // Salas que ya no se comparten: si era mía vuelve a mi nube; si era de otra persona, sale de este dispositivo
+  function limpiarSalasPerdidas(uid) {
+    const perdidas = (appState.salas || []).filter((x) => x.compartida && x.compartida.id && !compartidas[x.compartida.id]);
+    if (!perdidas.length) return;
+    const quitar = {};
+    perdidas.forEach((x) => {
+      const sid = x.compartida.id;
+      cerrarAmbito(sid);
+      localStorage.removeItem(claveSombra(sid));
+      if (x.compartida.dueno === uid) { delete x.compartida; return; }
+      Object.keys(mapasLocales()[sid] || {}).forEach((k) => { quitar[k] = null; });
+      toast(`La sala «${x.nombre}» ya no está compartida con vos`, 'info');
+    });
+    undoStack = []; redoStack = [];
+    aplicarCambios(quitar);
+    alGuardar();
   }
 
   async function despuesDePrimeraUnion(uid) {
@@ -303,7 +452,7 @@
     COLECCIONES.forEach((c) => {
       const arr = Array.isArray(appState[c]) ? appState[c] : (appState[c] = []);
       const ids = new Set(arr.map((x) => x && String(x.id)));
-      (Array.isArray(s[c]) ? s[c] : []).forEach((it) => { if (it && !ids.has(String(it.id))) { arr.push(JSON.parse(JSON.stringify(it))); agregados++; } });
+      (Array.isArray(s[c]) ? s[c] : []).forEach((it) => { if (it && !ids.has(String(it.id))) { const n = JSON.parse(JSON.stringify(it)); delete n.compartida; arr.push(n); agregados++; } });
     });
     if (s.config && typeof s.config === 'object') appState.config = Object.assign({}, s.config, appState.config || {});
     appState = normalizeState(appState);
@@ -391,6 +540,13 @@
     if (!$('auth-screen').classList.contains('hidden')) pintarLogin();
   }
 
+  // Si la cuenta ya tenía la sesión abierta, Firebase no vuelve a avisar: se sigue desde acá
+  function trasIngreso(res) {
+    if (!sessionStorage.getItem(INTENTO_KEY)) return; // ya lo tomó alCambiarAuth
+    if (res && res.user) { usuarioFB = res.user; authResuelto = true; }
+    alCambiarAuth();
+  }
+
   async function despuesDeIngresar(u) {
     mostrarMsg('Preparando tu cuenta…');
     let ficha = null;
@@ -401,11 +557,12 @@
       foto: u.photoURL || previa.foto || '',
       proveedor: (u.providerData && u.providerData[0] && u.providerData[0].providerId === 'google.com') ? 'google' : (previa.proveedor || 'email')
     });
-    if (ficha) ['nombre', 'apellido', 'celular'].forEach((k) => { if (ficha[k]) c[k] = ficha[k]; });
+    if (ficha) ['nombre', 'apellido', 'celular', 'rol', 'color'].forEach((k) => { if (ficha[k]) c[k] = ficha[k]; });
     if (!c.nombre && u.displayName) { const p = u.displayName.split(' '); c.nombre = c.nombre || p[0]; c.apellido = c.apellido || p.slice(1).join(' '); }
     guardarCuenta(c);
     mostrarMsg('');
-    if (!(ficha && ficha.nombre) || !c.pin) abrirFicha(c, !!(ficha && ficha.nombre));
+    const completa = !!((ficha && ficha.nombre) || (ficha === undefined && c.nombre && c.pin));
+    if (!completa || !c.pin) abrirFicha(c, completa);
     else entrar(u.uid);
   }
 
@@ -438,7 +595,8 @@
   }
 
   async function bioDisponible() {
-    try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
+    // En algunos celulares esta consulta tarda o no contesta: no puede frenar el ingreso
+    try { return !!(window.PublicKeyCredential && await Promise.race([PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(), new Promise((r) => setTimeout(() => r(false), 1500))])); } catch (e) { return false; }
   }
   async function registrarBio(c) {
     const cred = await navigator.credentials.create({ publicKey: {
@@ -472,13 +630,18 @@
   const GOOGLE_SVG = '<svg viewBox="0 0 48 48" class="w-4 h-4 shrink-0"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
   const BTN_SEC = 'w-full flex items-center justify-center gap-2 py-[clamp(0.45rem,1.3dvh,0.65rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-sm font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer';
   const INPUT = 'w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500';
-  let perfilesLocales = null; // opciones originales del selector (perfiles sin cuenta)
 
   function inyectarLogin() {
     const form = $('form-pin-login');
     if (!form || $('auth-nube')) return;
     const sel = $('login-operator-select');
-    perfilesLocales = Array.from(sel.options).map((o) => ({ v: o.value, t: o.textContent }));
+    // El selector queda oculto; se elige desde el botón, que abre la lista de personas
+    const caja = sel.closest('div.relative'); caja.classList.add('hidden');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'perfil-boton';
+    btn.className = 'w-full min-w-0 flex items-center gap-3 px-2.5 py-[clamp(0.35rem,1dvh,0.55rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40';
+    btn.onclick = abrirPerfiles;
+    caja.parentElement.appendChild(btn);
 
     // Panel de email (se abre desde el botón "Email")
     const panel = document.createElement('div');
@@ -520,6 +683,8 @@
     if (filaCambiar) {
       filaCambiar.classList.add('flex', 'items-center', 'justify-center', 'gap-4');
       const olv = document.createElement('button');
+      $('tab-pin-config').textContent = 'Configurar perfil o PIN';
+      $('tab-pin-config').onclick = configurarElegido;
       olv.type = 'button'; olv.id = 'nube-btn-olvido-pin';
       olv.className = 'hidden text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer';
       olv.textContent = 'Olvidé mi PIN';
@@ -547,15 +712,16 @@
 
   function pintarPerfiles() {
     const sel = $('login-operator-select');
-    if (!sel || !perfilesLocales) return;
+    if (!sel || !$('perfil-boton')) return;
     const l = cuentas();
     let html = '';
     if (l.length) html += '<optgroup label="Mi cuenta en la nube">' + l.map((c) => `<option value="nube:${escH(c.uid)}">${escH(nombreDe(c))}</option>`).join('') + '</optgroup><optgroup label="Sin cuenta (este dispositivo)">';
-    html += perfilesLocales.map((o) => `<option value="${escH(o.v)}">${escH(o.t)}</option>`).join('');
+    html += personas().map((p) => `<option value="persona:${escH(p.id)}">${escH(p.nombre)}</option>`).join('');
     if (l.length) html += '</optgroup>';
     const antes = sel.value;
     sel.innerHTML = html;
     let ult = null; try { ult = localStorage.getItem(ULTIMO_PERFIL_KEY); } catch (e) {}
+    ult = { 'Master Grower': 'persona:master', 'Operador Sala': 'persona:operador', 'Auditor Stock': 'persona:stock' }[ult] || ult;
     const quiero = desbloqueoUid ? 'nube:' + desbloqueoUid : (ult || antes);
     if (Array.from(sel.options).some((o) => o.value === quiero)) sel.value = quiero;
     alElegirPerfil();
@@ -569,6 +735,9 @@
     $('nube-btn-bio').classList.toggle('hidden', !(c && c.bio));
     $('nube-btn-olvido-pin').classList.toggle('hidden', !c);
     $('tab-pin-config').classList.toggle('hidden', !!c);
+    const x = elegido();
+    if (x) $('perfil-boton').innerHTML = `${avatar(x.x, 'w-9 h-9')}<span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-900 dark:text-white truncate">${escH(nombreDe(x.x))}</span><span class="block text-xs text-slate-500 dark:text-slate-400 truncate">${escH(c ? 'En la nube' : (x.x.rol && x.x.rol !== x.x.nombre ? x.x.rol : 'Solo en este dispositivo'))}</span></span><i data-lucide="chevrons-up-down" class="w-4 h-4 text-slate-400 shrink-0"></i>`;
+    iconos();
     mostrarMsg('');
     if (c && authResuelto && (!usuarioFB || usuarioFB.uid !== c.uid)) mostrarMsg(c.proveedor === 'google' ? 'Esta cuenta pide ingresar de nuevo: tocá «Google».' : 'Esta cuenta pide ingresar de nuevo: tocá «Email».');
     else if (c && !c.pin) mostrarMsg('Ingresá con tu cuenta para elegir tu PIN.');
@@ -583,7 +752,7 @@
       $('form-pin-login').classList.add('hidden');
       const c = cuenta(desbloqueoUid);
       if (c && c.email && !$('nube-email').value) $('nube-email').value = c.email;
-      setTimeout(() => ($('nube-email').value ? $('nube-pass') : $('nube-email')).focus(), 30);
+      ($('nube-email').value ? $('nube-pass') : $('nube-email')).focus();
     } else {
       panel.classList.add('hidden');
       $('form-pin-login').classList.remove('hidden');
@@ -619,7 +788,7 @@
     }
     sessionStorage.setItem(INTENTO_KEY, '1');
     mostrarMsg('Elegí tu cuenta en la ventana de Google…');
-    A.google().then(() => { if (!usuarioFB) mostrarMsg('Preparando tu cuenta…'); })
+    A.google().then(trasIngreso)
       .catch((e) => { sessionStorage.removeItem(INTENTO_KEY); mostrarMsg(mensajeAuth(e), !['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e && e.code)); });
   }
 
@@ -632,9 +801,10 @@
     if (!a) { mostrarMsg('No hay conexión con la nube. Probá de nuevo con internet.', true); return; }
     sessionStorage.setItem(INTENTO_KEY, '1');
     try {
-      if (crear) { await a.crear(em, pw); toast('Te mandamos un correo para confirmar tu email.', 'info'); }
-      else await a.email(em, pw);
+      const res = crear ? await a.crear(em, pw) : await a.email(em, pw);
+      if (crear) toast('Te mandamos un correo para confirmar tu email.', 'info');
       $('nube-pass').value = '';
+      trasIngreso(res);
     } catch (e) { sessionStorage.removeItem(INTENTO_KEY); mostrarMsg(mensajeAuth(e), true); }
   }
 
@@ -706,7 +876,7 @@
       cerrar('modal-nube-ficha');
       entrar(c.uid);
     };
-    setTimeout(() => { const f = fichaCompleta ? $('nf-pin') : $('nf-nombre'); if (f) f.focus(); }, 60);
+    setTimeout(() => { const f = fichaCompleta ? $('nf-pin') : $('nf-nombre'); if (f && !f.form.contains(document.activeElement)) f.focus(); }, 60);
   }
 
   function confirmar(o) {
@@ -721,6 +891,278 @@
     $('nc-si').onclick = () => { cerrar('modal-nube-confirmar'); o.alSi && o.alSi(); };
   }
 
+  // ==================== Personas de este dispositivo (sin cuenta) ====================
+  const PERSONAS_KEY = 'hashishi_grow_personas';
+  const SESSION_PERSONA_KEY = 'hashishi_grow_session_persona';
+  const ROLES = ['Master Grower', 'Operador de sala y riego', 'Encargado de stock', 'Asesor o visita'];
+  const COLORES = ['#2f9e6b', '#a08a1c', '#0f7490', '#7a5a9e', '#b4533c', '#475f66'];
+  function personas() {
+    try { const l = JSON.parse(localStorage.getItem(PERSONAS_KEY) || 'null'); if (Array.isArray(l) && l.length) return l; } catch (e) {}
+    // Primera vez: quedan solo los perfiles que ya se usaron en este dispositivo
+    let usados = [];
+    try { usados = (JSON.parse(localStorage.getItem(AUDIT_KEY_BASE) || '[]') || []).map((e) => e.operador); } catch (e) {}
+    const base = [
+      { id: 'master', nombre: 'Master Grower', rol: ROLES[0], color: COLORES[0], v: 'Master Grower' },
+      { id: 'operador', nombre: 'Operador de sala', rol: ROLES[1], color: COLORES[2], v: 'Operador Sala' },
+      { id: 'stock', nombre: 'Encargado de stock', rol: ROLES[2], color: COLORES[1], v: 'Auditor Stock' }
+    ].filter((p, i) => i === 0 || usados.includes(p.v)).map((p) => ({ id: p.id, nombre: p.nombre, rol: p.rol, color: p.color }));
+    guardarPersonas(base);
+    return base;
+  }
+  function guardarPersonas(l) { localStorage.setItem(PERSONAS_KEY, JSON.stringify(l)); }
+  const persona = (id) => personas().find((p) => p.id === id) || null;
+  const hashPersona = (id, pin) => sha256('persona:' + id + ':' + pin);
+  // Mientras una persona no elija su PIN, vale el PIN que ya tenía el dispositivo
+  async function pinPersonaOk(p, pin) { return p.pin ? (await hashPersona(p.id, pin)) === p.pin : pin === getStoredPin(); }
+
+  function elegido() {
+    const v = ($('login-operator-select') || {}).value || '';
+    if (v.startsWith('nube:')) { const c = cuenta(v.slice(5)); return c ? { tipo: 'cuenta', id: c.uid, x: c } : null; }
+    const p = persona(v.replace('persona:', ''));
+    return p ? { tipo: 'persona', id: p.id, x: p } : null;
+  }
+  function avatar(x, cls) {
+    if (x.foto) return `<img src="${escH(x.foto)}" alt="" referrerpolicy="no-referrer" class="${cls} rounded-full object-cover shrink-0" />`;
+    return `<span class="${cls} rounded-full text-xs font-bold flex items-center justify-center shrink-0" style="background:${escH(x.color || COLORES[0])};color:#fff">${escH(iniciales(x))}</span>`;
+  }
+
+  async function entrarPersona(pin) {
+    const s = elegido();
+    if (!s || s.tipo !== 'persona') return;
+    $('pin-input').value = '';
+    if (!(await pinPersonaOk(s.x, pin))) { toast('PIN incorrecto', 'warning'); auditar('Intento de ingreso fallido', s.x.nombre); return; }
+    activeOperator = s.x.nombre;
+    sessionStorage.setItem(SESSION_STORAGE_KEY, activeOperator);
+    sessionStorage.setItem(SESSION_PERSONA_KEY, s.id);
+    $('auth-screen').classList.add('hidden');
+    $('main-app-shell').classList.remove('hidden');
+    $('sidebar-operator-badge').textContent = activeOperator;
+    refreshAllUI();
+    toast(`Hola, ${activeOperator}`, 'success');
+    auditar('Ingreso al sistema', activeOperator);
+  }
+
+  const filaPerfil = (tipo, id, x, detalle, marcado) => `
+    <div class="flex items-stretch gap-1.5">
+      <button type="button" data-elegir="${tipo}:${escH(id)}" class="flex-1 min-w-0 flex items-center gap-3 p-2.5 rounded-xl border text-left cursor-pointer ${marcado ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-800 bg-slate-950 hover:border-slate-700'}">
+        ${avatar(x, 'w-10 h-10')}
+        <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-100 truncate">${escH(nombreDe(x))}</span><span class="block text-xs text-slate-400 truncate">${escH(detalle)}</span></span>
+        ${marcado ? '<i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>' : ''}
+      </button>
+      <button type="button" data-editar="${tipo}:${escH(id)}" class="w-11 shrink-0 rounded-xl border border-slate-800 bg-slate-950 hover:border-slate-700 flex items-center justify-center text-slate-300 cursor-pointer" aria-label="Configurar a ${escH(nombreDe(x))}"><i data-lucide="settings-2" class="w-4 h-4"></i></button>
+    </div>`;
+  const CAB = (t, id) => `<div class="flex items-center justify-between gap-3 mb-4"><p class="text-base font-bold text-white min-w-0">${escH(t)}</p><button type="button" id="${id}" class="p-2 rounded-lg bg-slate-800 text-slate-400 cursor-pointer shrink-0" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>`;
+  const TITULO = 'text-xs font-semibold text-slate-400 mb-1.5';
+
+  function abrirPerfiles() {
+    const s = elegido(), l = cuentas();
+    const m = modal('modal-perfiles', `${CAB('¿Quién entra?', 'npf-x')}
+      ${l.length ? `<p class="${TITULO}">Con cuenta, en la nube</p><div class="space-y-1.5 mb-4">${l.map((c) => filaPerfil('nube', c.uid, c, c.rol || c.email || '', s && s.id === c.uid)).join('')}</div>` : ''}
+      <p class="${TITULO}">Sin cuenta, solo en este dispositivo</p>
+      <div class="space-y-1.5">${personas().map((p) => filaPerfil('persona', p.id, p, p.rol || '', s && s.id === p.id)).join('')}</div>
+      <button type="button" id="npf-nueva" class="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-slate-700 text-sm font-semibold text-emerald-400 cursor-pointer"><i data-lucide="user-plus" class="w-4 h-4"></i> Agregar persona</button>`);
+    $('npf-x').onclick = () => cerrar('modal-perfiles');
+    $('npf-nueva').onclick = () => { cerrar('modal-perfiles'); editarPersona(null); };
+    m.querySelectorAll('[data-elegir]').forEach((b) => { b.onclick = () => { elegirPerfil(b.dataset.elegir); cerrar('modal-perfiles'); }; });
+    m.querySelectorAll('[data-editar]').forEach((b) => { b.onclick = () => {
+      const v = b.dataset.editar; elegirPerfil(v); cerrar('modal-perfiles'); configurarElegido();
+    }; });
+  }
+  function elegirPerfil(v) {
+    const sel = $('login-operator-select');
+    sel.value = v;
+    try { localStorage.setItem(ULTIMO_PERFIL_KEY, v); } catch (e) {}
+    $('pin-input').value = '';
+    alElegirPerfil();
+  }
+  function configurarElegido() {
+    const s = elegido(); if (!s) return;
+    if (s.tipo === 'persona') { editarPersona(s.id); return; }
+    toast('Entrá con tu PIN: tu ficha está en «Mi cuenta y nube».', 'info');
+  }
+
+  const campoColor = (actual) => `<div><p class="${LABEL}">Color</p><div class="flex gap-2.5">${COLORES.map((c) => `<label class="cursor-pointer"><input type="radio" name="np-color" value="${c}" class="peer sr-only" ${c === actual ? 'checked' : ''} /><span class="block w-8 h-8 rounded-full ring-offset-2 ring-offset-slate-900 peer-checked:ring-2 peer-checked:ring-emerald-400 peer-focus-visible:ring-2" style="background:${c}"></span></label>`).join('')}</div></div>`;
+  const campoRol = (id, actual) => `<div><label for="${id}" class="${LABEL}">Rol</label><select id="${id}" class="${INPUT_M}">${(ROLES.includes(actual) || !actual ? ROLES : [actual].concat(ROLES)).map((r) => `<option ${r === actual ? 'selected' : ''}>${escH(r)}</option>`).join('')}</select></div>`;
+  const campoPin = (id, txt, req) => `<div class="min-w-0"><label for="${id}" class="${LABEL}">${txt}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="${INPUT_M} font-mono text-center tracking-[0.3em]" ${req ? 'required' : ''} /></div>`;
+
+  // Alta y configuración de una persona sin cuenta. Desde el ingreso siempre pide un PIN válido.
+  function editarPersona(id) {
+    const p = id ? persona(id) : null;
+    const dentro = !!activeOperator;
+    const pidePin = !dentro;
+    modal('modal-persona', `${CAB(p ? 'Configurar perfil' : 'Agregar persona', 'np-x')}
+      <form id="np-form" class="space-y-3.5">
+        <div><label for="np-nombre" class="${LABEL}">Nombre</label><input id="np-nombre" maxlength="40" required class="${INPUT_M}" value="${escH(p ? p.nombre : '')}" placeholder="Nombre y apellido" /></div>
+        ${campoRol('np-rol', p ? p.rol : ROLES[1])}
+        ${campoColor(p ? p.color : COLORES[personas().length % COLORES.length])}
+        ${pidePin || p ? campoPin('np-actual', p ? (pidePin ? 'Tu PIN actual' : 'PIN actual (solo para cambiarlo)') : 'PIN de alguien que ya usa la app', pidePin) : ''}
+        <div class="grid grid-cols-2 gap-2">${campoPin('np-pin', p ? 'PIN nuevo (opcional)' : 'PIN de la persona', !p)}${campoPin('np-pin2', 'Repetir PIN', !p)}</div>
+        <p class="text-xs text-slate-400">Cada registro y cada cambio queda con el nombre de quien lo hizo.</p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">Guardar</button>
+        ${p && personas().length > 1 && sessionStorage.getItem(SESSION_PERSONA_KEY) !== p.id ? '<button type="button" id="np-borrar" class="w-full py-2 text-sm text-rose-300 cursor-pointer">Quitar de este dispositivo</button>' : ''}
+      </form>`);
+    $('np-x').onclick = () => cerrar('modal-persona');
+    const autorizado = async () => {
+      const pin = ($('np-actual') || {}).value || '';
+      if (p) return pinPersonaOk(p, pin);
+      for (const q of personas()) if (await pinPersonaOk(q, pin)) return true;
+      return false;
+    };
+    $('np-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const nombre = $('np-nombre').value.trim(), pin = $('np-pin').value.trim(), pin2 = $('np-pin2').value.trim();
+      if (!nombre) return;
+      if (personas().some((q) => q.id !== id && q.nombre.toLowerCase() === nombre.toLowerCase())) { toast('Ya hay una persona con ese nombre', 'warning'); return; }
+      if (pin || !p) {
+        if (!/^\d{4,6}$/.test(pin)) { toast('El PIN debe tener entre 4 y 6 números', 'warning'); return; }
+        if (pin !== pin2) { toast('Los dos PIN no coinciden', 'warning'); return; }
+      }
+      if ((pidePin || (p && pin)) && !(await autorizado())) { toast(p ? 'El PIN actual no es correcto' : 'Ese PIN no es de nadie que ya use la app', 'warning'); return; }
+      const nid = p ? p.id : 'p' + Date.now().toString(36);
+      const n = Object.assign({}, p || { id: nid }, { nombre, rol: $('np-rol').value, color: (document.querySelector('input[name=np-color]:checked') || {}).value || COLORES[0] });
+      if (pin) n.pin = await hashPersona(nid, pin);
+      const l = personas(), i = l.findIndex((q) => q.id === nid);
+      if (i >= 0) l[i] = n; else l.push(n);
+      guardarPersonas(l);
+      auditar(p ? 'Perfil actualizado' : 'Persona agregada', p && p.nombre !== nombre ? `${p.nombre} → ${nombre}` : nombre);
+      cerrar('modal-persona');
+      toast(p ? 'Perfil guardado' : `${nombre} ya puede entrar con su PIN`, 'success');
+      if (dentro) {
+        if (sessionStorage.getItem(SESSION_PERSONA_KEY) === nid) { activeOperator = nombre; sessionStorage.setItem(SESSION_STORAGE_KEY, nombre); $('sidebar-operator-badge').textContent = nombre; }
+      } else { pintarPerfiles(); elegirPerfil('persona:' + nid); }
+    };
+    if ($('np-borrar')) $('np-borrar').onclick = async () => {
+      if (pidePin && !(await autorizado())) { toast('Para quitarla, escribí su PIN actual', 'warning'); $('np-actual').focus(); return; }
+      cerrar('modal-persona');
+      confirmar({ titulo: `Quitar a ${p.nombre}`, texto: 'Ya no va a poder entrar en este dispositivo. Lo que registró queda guardado con su nombre.', si: 'Quitar', alSi: () => {
+        guardarPersonas(personas().filter((q) => q.id !== p.id));
+        auditar('Persona quitada', p.nombre);
+        if (!dentro) pintarPerfiles();
+      } });
+    };
+  }
+
+  // ==================== Compartir una sala entre cuentas ====================
+  let compartirId = null;
+  const miEmail = () => (usuarioFB && usuarioFB.email) || '';
+  const infoSala = (sala) => (sala && sala.compartida && compartidas[sala.compartida.id]) || null;
+  function esLector(amb) {
+    const s = amb !== 'personal' && compartidas[amb];
+    return !!(s && s.dueno !== uidActivo && (s.lectores || []).includes(miEmail()));
+  }
+  function salaBadge(sala) {
+    const s = infoSala(sala);
+    const txt = !s ? 'Compartir' : (s.dueno === uidActivo ? `${(s.correos || []).length + 1} personas` : (esLector(sala.compartida.id) ? 'Solo ver' : `De ${s.duenoNombre || 'otra persona'}`));
+    return `<button onclick="HashishiNube.abrirCompartir('${escH(sala.id)}')" class="px-2.5 py-1.5 rounded-lg border font-sans font-semibold flex items-center gap-1 cursor-pointer max-w-[11rem] ${s ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'}" title="Personas que ven esta sala"><i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">${escH(txt)}</span></button>`;
+  }
+  function antesDeEliminarSala(id) {
+    const sala = appState.salas.find((x) => x.id === id), s = infoSala(sala);
+    if (!s) return false;
+    if (s.dueno === uidActivo) toast('Esta sala está compartida: primero tocá «Dejar de compartir».', 'warning');
+    abrirCompartir(id);
+    return true;
+  }
+  function abrirCompartir(id) { compartirId = id; pintarCompartir(true); }
+  function pintarCompartir(abrir) {
+    const m0 = $('modal-compartir');
+    if (!abrir && (!m0 || m0.classList.contains('hidden'))) return;
+    const sala = appState.salas.find((x) => x.id === compartirId);
+    if (!sala) { cerrar('modal-compartir'); return; }
+    const s = infoSala(sala), mia = !s || s.dueno === uidActivo;
+    const escrito = $('ncs-email') ? $('ncs-email').value : '';
+    const foco = document.activeElement && document.activeElement.id === 'ncs-email';
+    let cuerpo;
+    if (!uidActivo) {
+      cuerpo = `<p class="text-sm text-slate-300 mb-4">En este mismo dispositivo ya pueden entrar varias personas, cada una con su nombre y su PIN: agregalas desde el ingreso.</p>
+        <p class="text-sm text-slate-300 mb-5">Para que alguien vea esta sala desde su propio celular, los dos necesitan una cuenta.</p>
+        <button type="button" id="ncs-cuenta" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">Ir a mi cuenta</button>`;
+    } else if (salasEstado === 'no-disponible') {
+      cuerpo = '<p class="text-sm text-slate-300">Compartir salas todavía no está habilitado en la nube. Tus datos siguen guardándose normalmente.</p>';
+    } else if (!mia) {
+      cuerpo = `<p class="text-sm text-slate-300 mb-1">Es de ${escH(s.duenoNombre || s.duenoEmail || 'otra persona')}.</p>
+        <p class="text-sm text-slate-400 mb-5">${esLector(sala.compartida.id) ? 'Podés ver todo, sin cargar ni cambiar nada.' : 'Podés ver y cargar riegos, podas, incidencias y demás registros. Quedan con tu nombre.'}</p>
+        <button type="button" id="ncs-salir" class="w-full py-2.5 rounded-xl bg-slate-800 text-rose-300 text-sm font-semibold cursor-pointer">Dejar de ver esta sala</button>`;
+    } else {
+      const correos = (s && s.correos) || [];
+      cuerpo = `<p class="text-sm text-slate-300 mb-4">Quien invites ve solo esta sala, con sus plantas y su bitácora. El resto de tus datos sigue privado.</p>
+        ${correos.length ? `<div class="space-y-1.5 mb-4">${correos.map((c) => `<div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+          <p class="text-sm text-slate-100 truncate mb-2">${escH(c)}</p>
+          <div class="flex gap-2"><select data-permiso="${escH(c)}" aria-label="Permiso de ${escH(c)}" class="${INPUT_M} !py-1.5 flex-1"><option value="editar">Ver y cargar</option><option value="ver" ${(s.lectores || []).includes(c) ? 'selected' : ''}>Solo ver</option></select>
+          <button type="button" data-quitar="${escH(c)}" class="px-3 rounded-xl bg-slate-800 text-rose-300 text-xs font-semibold cursor-pointer">Quitar</button></div></div>`).join('')}</div>` : ''}
+        <form id="ncs-form" class="space-y-2.5">
+          <div><label for="ncs-email" class="${LABEL}">Email de la persona</label><input id="ncs-email" type="email" required autocomplete="off" class="${INPUT_M}" placeholder="El email con el que entra a la app" /></div>
+          <div class="flex gap-2"><select id="ncs-permiso" aria-label="Permiso" class="${INPUT_M} flex-1"><option value="editar">Ver y cargar</option><option value="ver">Solo ver</option></select>
+          <button type="submit" id="ncs-enviar" class="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">Invitar</button></div>
+        </form>
+        ${correos.length ? `<button type="button" id="ncs-avisar" class="mt-4 w-full py-2.5 rounded-xl bg-slate-800 text-slate-100 text-sm font-semibold cursor-pointer">Avisarles por mensaje</button>
+        <button type="button" id="ncs-cortar" class="mt-1 w-full py-2.5 text-rose-300 text-sm cursor-pointer">Dejar de compartir</button>` : ''}`;
+    }
+    const m = modal('modal-compartir', CAB(`Compartir «${sala.nombre}»`, 'ncs-x') + cuerpo);
+    $('ncs-x').onclick = () => cerrar('modal-compartir');
+    if ($('ncs-email')) { $('ncs-email').value = escrito; if (foco) $('ncs-email').focus(); }
+    if ($('ncs-cuenta')) $('ncs-cuenta').onclick = () => { cerrar('modal-compartir'); abrirCuenta(); };
+    if ($('ncs-salir')) $('ncs-salir').onclick = () => A.quitarmeDeSala(sala.compartida.id, miEmail()).then(() => cerrar('modal-compartir')).catch(errorCompartir);
+    if ($('ncs-form')) $('ncs-form').onsubmit = (e) => { e.preventDefault(); invitar(sala, $('ncs-email').value.trim().toLowerCase(), $('ncs-permiso').value); };
+    m.querySelectorAll('[data-quitar]').forEach((b) => { b.onclick = () => cambiarSala(sala, s.correos.filter((c) => c !== b.dataset.quitar), (s.lectores || []).filter((c) => c !== b.dataset.quitar), `Acceso quitado a ${b.dataset.quitar}`); });
+    m.querySelectorAll('[data-permiso]').forEach((b) => { b.onchange = () => { const c = b.dataset.permiso; cambiarSala(sala, s.correos, (s.lectores || []).filter((x) => x !== c).concat(b.value === 'ver' ? [c] : []), `Permiso de ${c}: ${b.value === 'ver' ? 'solo ver' : 'ver y cargar'}`); }; });
+    if ($('ncs-cortar')) $('ncs-cortar').onclick = () => { cerrar('modal-compartir'); confirmar({ titulo: 'Dejar de compartir', texto: `«${sala.nombre}» vuelve a ser solo tuya, con todo lo que cargaron. Las demás personas dejan de verla.`, si: 'Dejar de compartir', alSi: () => dejarDeCompartir(sala.id) }); };
+    if ($('ncs-avisar')) $('ncs-avisar').onclick = () => {
+      const text = `Te compartí la sala «${sala.nombre}» en Hashishi Grow. Entrá con tu cuenta (Google o email) y te aparece sola: ${location.origin + location.pathname}`;
+      if (navigator.share) navigator.share({ text }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    };
+  }
+  function errorCompartir(e) {
+    console.warn('Compartir sala', e);
+    toast(e && e.code === 'permission-denied' ? 'La nube no permitió el cambio' : 'No se pudo hacer el cambio. Revisá la conexión.', 'warning');
+  }
+  async function cambiarSala(sala, correos, lectores, detalle) {
+    try { await A.actualizarSala(sala.compartida.id, { correos, lectores, nombre: sala.nombre }); auditar('Sala compartida', `${sala.nombre} · ${detalle}`); toast(detalle, 'success'); }
+    catch (e) { errorCompartir(e); }
+  }
+  async function invitar(sala0, email, permiso) {
+    const uid = uidActivo;
+    if (!enLinea || !listo || salasEstado !== 'ok') { toast('Para compartir hace falta conexión con la nube. Probá en unos segundos.', 'warning'); return; }
+    if (email === miEmail().toLowerCase()) { toast('Ese es tu propio email', 'warning'); return; }
+    const s = infoSala(sala0);
+    if (s && s.correos.includes(email)) { toast('Esa persona ya tiene acceso', 'info'); return; }
+    const lect = permiso === 'ver' ? [email] : [];
+    if ($('ncs-enviar')) { $('ncs-enviar').disabled = true; $('ncs-enviar').textContent = 'Invitando…'; }
+    $('ncs-email').value = '';
+    if (s) { await cambiarSala(sala0, s.correos.concat(email), (s.lectores || []).concat(lect), `Acceso para ${email}`); pintarCompartir(); return; }
+    const sid = 'S' + b64(crypto.getRandomValues(new Uint8Array(15))).replace(/[-_]/g, 'x');
+    try {
+      const c = cuenta(uid);
+      await A.guardarSala(sid, { dueno: uid, duenoNombre: nombreDe(c), duenoEmail: miEmail(), nombre: sala0.nombre, correos: [email], lectores: lect, t: Date.now() });
+      for (let i = 0; i < 100 && !compartidas[sid]; i++) await new Promise((r) => setTimeout(r, 100));
+      if (uid !== uidActivo) return;
+      const sala = appState.salas.find((x) => x.id === sala0.id);
+      if (!compartidas[sid] || !sala) throw new Error('sin respuesta');
+      sala.compartida = { id: sid, dueno: uid };
+      saveState(`compartir sala ${sala.nombre} con ${email}`);
+      undoStack = []; redoStack = [];
+      refreshAllUI();
+      toast(`${email} ya puede ver «${sala.nombre}»`, 'success');
+    } catch (e) { if (!compartidas[sid]) A.borrarSala(sid).catch(() => {}); errorCompartir(e); }
+    pintarCompartir();
+  }
+  async function dejarDeCompartir(salaId) {
+    const sala = appState.salas.find((x) => x.id === salaId); if (!sala || !sala.compartida) return;
+    const sid = sala.compartida.id, claves = Object.keys((ambitos[sid] && ambitos[sid].remoto) || {});
+    cerrandose.add(sid);
+    cerrarAmbito(sid);
+    delete compartidas[sid];
+    localStorage.removeItem(claveSombra(sid));
+    delete sala.compartida;
+    saveState(`dejar de compartir sala ${sala.nombre}`);
+    undoStack = []; redoStack = [];
+    refreshAllUI();
+    try {
+      await A.escribir({ tipo: 'sala', id: sid }, claves.map((k) => ({ k, borrar: true })));
+      await A.borrarSala(sid);
+      toast(`«${sala.nombre}» ya es solo tuya`, 'success');
+    } catch (e) { errorCompartir(e); }
+  }
+
   function abrirCuenta() { pintarCuenta(true); }
   async function pintarCuenta(abrir) {
     if (!abrir && (!$('modal-nube-cuenta') || $('modal-nube-cuenta').classList.contains('hidden'))) return;
@@ -731,8 +1173,10 @@
         <div class="flex items-center justify-between mb-3"><p class="text-base font-bold text-white">Mi cuenta y nube</p><button type="button" id="ncu-x" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <p class="text-sm text-slate-300 mb-4">Estás usando la app <b>sin cuenta</b>: los datos quedan solo en este dispositivo y se pierden si se borra el navegador.</p>
         <p class="text-sm text-slate-300 mb-5">Con una cuenta (Google o email) tus datos se guardan en tu nube privada y los ves en todos tus dispositivos. Nadie más los ve.</p>
+        ${sessionStorage.getItem(SESSION_PERSONA_KEY) ? '<button type="button" id="ncu-perfil" class="w-full mb-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold cursor-pointer">Configurar mi perfil</button>' : ''}
         <button type="button" id="ncu-ingresar" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer flex items-center justify-center gap-2"><i data-lucide="cloud" class="w-4 h-4"></i> Ingresar o crear mi cuenta</button>`);
       $('ncu-x').onclick = () => cerrar('modal-nube-cuenta');
+      if ($('ncu-perfil')) $('ncu-perfil').onclick = () => { cerrar('modal-nube-cuenta'); editarPersona(sessionStorage.getItem(SESSION_PERSONA_KEY)); };
       $('ncu-ingresar').onclick = () => { cerrar('modal-nube-cuenta'); auditar('Salida del sistema'); activeOperator = null; sessionStorage.removeItem(SESSION_STORAGE_KEY); $('main-app-shell').classList.add('hidden'); $('auth-screen').classList.remove('hidden'); mostrarVista('inicio'); };
       return m;
     }
@@ -747,9 +1191,12 @@
           <div class="min-w-0"><label class="${LABEL}">Apellido</label><input id="ncu-apellido" class="${INPUT_M}" value="${escH(c.apellido || '')}" /></div>
         </div>
         <div><label class="${LABEL}">Celular</label><input id="ncu-celular" type="tel" inputmode="tel" class="${INPUT_M}" value="${escH(c.celular || '')}" /></div>
+        ${campoRol('ncu-rol', c.rol)}
         <div><label class="${LABEL}">Email de la cuenta</label><input class="${INPUT_M} opacity-70" value="${escH(c.email || '')}" disabled /></div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">Guardar ficha</button>
       </form>
+      ${usuarioFB && usuarioFB.emailVerified === false ? `<div class="mt-4 p-3 rounded-xl border border-amber-500/40 text-sm text-slate-200">Confirmá tu email para ver las salas que te compartan.
+        <div class="flex gap-2 mt-2.5"><button type="button" id="ncu-reenviar" class="flex-1 py-2 rounded-lg bg-slate-800 text-xs font-semibold cursor-pointer">Reenviar correo</button><button type="button" id="ncu-confirme" class="flex-1 py-2 rounded-lg bg-slate-800 text-xs font-semibold text-emerald-300 cursor-pointer">Ya lo confirmé</button></div></div>` : ''}
       <div class="border-t border-slate-800 my-4"></div>
       <div class="space-y-2">
         ${r ? `<button type="button" id="ncu-migrar" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-100 text-left cursor-pointer"><i data-lucide="cloud-upload" class="w-4 h-4 text-sky-400 shrink-0"></i><span class="min-w-0">Subir los datos sin cuenta de este dispositivo<span class="block text-[11px] text-slate-400">${escH(r.texto)}</span></span></button>` : ''}
@@ -762,17 +1209,25 @@
         </form>
         <button type="button" id="ncu-salir" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-rose-300 text-left cursor-pointer"><i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>Cerrar sesión de la cuenta en este dispositivo</button>
       </div>
-      <p class="text-[11px] text-slate-500 mt-4">Tus datos son privados: solo vos podés verlos con tu cuenta.</p>`);
+      <p class="text-[11px] text-slate-500 mt-4">Tus datos son privados: nadie más los ve, salvo las salas que decidas compartir.</p>`);
+    if ($('ncu-reenviar')) {
+      $('ncu-reenviar').onclick = () => A.reenviarVerificacion().then(() => toast('Correo enviado: revisá también spam.', 'success')).catch((e) => toast(mensajeAuth(e), 'warning'));
+      $('ncu-confirme').onclick = async () => {
+        try { usuarioFB = await A.revisarVerificacion(); } catch (e) { toast(mensajeAuth(e), 'warning'); return; }
+        if (!usuarioFB.emailVerified) { toast('Todavía no figura confirmado: tocá el enlace del correo.', 'warning'); return; }
+        toast('Email confirmado', 'success'); iniciarSync(uidActivo); pintarCuenta();
+      };
+    }
     $('ncu-x').onclick = () => cerrar('modal-nube-cuenta');
     $('ncu-ficha').onsubmit = (e) => {
       e.preventDefault();
-      c.nombre = $('ncu-nombre').value.trim(); c.apellido = $('ncu-apellido').value.trim(); c.celular = $('ncu-celular').value.trim();
+      c.nombre = $('ncu-nombre').value.trim(); c.apellido = $('ncu-apellido').value.trim(); c.celular = $('ncu-celular').value.trim(); c.rol = $('ncu-rol').value;
       if (!c.nombre) return;
       guardarCuenta(c);
       activeOperator = nombreDe(c);
       sessionStorage.setItem(SESSION_STORAGE_KEY, activeOperator);
       $('sidebar-operator-badge').textContent = activeOperator;
-      if (A) A.guardarFicha(c.uid, { nombre: c.nombre, apellido: c.apellido, celular: c.celular, email: c.email || '' }).catch(() => toast('La ficha se guardó en este dispositivo; se sube a la nube al tener conexión.', 'info'));
+      if (A) A.guardarFicha(c.uid, { nombre: c.nombre, apellido: c.apellido, celular: c.celular, rol: c.rol || '', email: c.email || '' }).catch(() => toast('La ficha se guardó en este dispositivo; se sube a la nube al tener conexión.', 'info'));
       auditar('Ficha de usuario actualizada', nombreDe(c));
       toast('Ficha guardada', 'success');
     };
@@ -811,7 +1266,7 @@
     if ($('nube-estado-punto')) $('nube-estado-punto').className = 'w-2 h-2 shrink-0 rounded-full ' + e.color;
     if ($('nube-estado-movil')) $('nube-estado-movil').textContent = e.movil;
   }
-  window.addEventListener('online', () => { enLinea = true; actualizarEstado(); if (uidActivo && listo && ultimoRemoto) unir(ultimoRemoto); });
+  window.addEventListener('online', () => { enLinea = true; actualizarEstado(); });
   window.addEventListener('offline', () => { enLinea = false; actualizarEstado(); });
 
   // ==================== Arranque ====================
@@ -829,7 +1284,7 @@
     alGuardar, alAuditar, enDesbloqueo, desbloquearConPin, bloquear, abrirCuenta, cerrarSesionCuenta,
     activa: () => !!uidActivo || !!sessionStorage.getItem(SESSION_UID_KEY),
     estado: () => ({ uid: uidActivo, listo, pendientes, enLinea, clave: STORAGE_KEY }),
-    _unir: unir
+    salaBadge, abrirCompartir, antesDeEliminarSala, entrarPersona, abrirPerfiles
   };
   // La pantalla de ingreso se arma enseguida (sin esperar a que cargue todo) para que no parpadee
   try { inyectarLogin(); pintarPerfiles(); } catch (e) {}

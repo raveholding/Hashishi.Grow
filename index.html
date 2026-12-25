@@ -2209,6 +2209,7 @@
     function handlePinLogin(e) {
       e.preventDefault();
       if (window.HashishiNube && HashishiNube.enDesbloqueo()) return HashishiNube.desbloquearConPin(document.getElementById('pin-input').value.trim());
+      if (window.HashishiNube) return HashishiNube.entrarPersona(document.getElementById('pin-input').value.trim());
       const enteredPin = document.getElementById('pin-input').value.trim();
       const operator = document.getElementById('login-operator-select').value;
       const validPin = getStoredPin();
@@ -2321,6 +2322,8 @@
     // Guarda el estado y deja el estado anterior en la pila de "Deshacer".
     function saveState(label = 'último cambio') {
       if (window.HashishiCiclo) appState.lotes.forEach(l => { if (!l.ciclo) HashishiCiclo.asegurarCiclo(l, appState.trazabilidad); });
+      // Cada registro nuevo de la bitácora queda con el nombre de quien lo cargó
+      if (activeOperator && lastSavedJSON) appState.trazabilidad.forEach(t => { if (t && !t.operador && !lastSavedJSON.includes(JSON.stringify(t.id))) t.operador = activeOperator; });
       const json = JSON.stringify(appState);
       if (json !== lastSavedJSON) auditar(label.charAt(0).toUpperCase() + label.slice(1), resumenCambio(lastSavedJSON, appState));
       if (lastSavedJSON !== null && json !== lastSavedJSON) {
@@ -2785,6 +2788,7 @@
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-amber-400">${fmtNum(env.temp, '°C')}</span>
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-sky-400">${fmtNum(env.humedad, '% HR')}</span>
                 <span class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-emerald-400">VPD ${fmtNum(env.vpd)}</span>
+                ${window.HashishiNube ? HashishiNube.salaBadge(sala) : ''}
                 <button onclick="openSalaEtapa('${sala.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-sans font-semibold flex items-center gap-1 cursor-pointer" title="Cambiar la etapa de toda la sala"><i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Etapa</button>
                 <button onclick="openNewLoteModal('${sala.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-sans font-semibold flex items-center gap-1 cursor-pointer" title="Agregar plantas en esta sala"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Planta</button>
                 <button onclick="openNewSalaModal(null, '${sala.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Editar sala"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
@@ -3929,6 +3933,7 @@
     function deleteSala(salaId) {
       const sala = appState.salas.find(s => s.id === salaId);
       if (!sala) return;
+      if (window.HashishiNube && HashishiNube.antesDeEliminarSala(salaId)) return;
       const lotesIds = appState.lotes.filter(l => l.salaId === salaId).map(l => l.id);
       if (lotesIds.length && !confirm(`La sala "${sala.nombre}" tiene ${lotesIds.length} lote(s). ¿Eliminar la sala, sus lotes y su bitácora? Podés deshacerlo.`)) return;
       appState.salas = appState.salas.filter(s => s.id !== salaId);

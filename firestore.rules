@@ -1,13 +1,37 @@
 rules_version = '2';
-// Reglas publicadas en el proyecto Firebase "hashishi-grow".
-// Cada persona solo puede leer y escribir lo suyo (usuarios/{su uid}). La auditoría solo se agrega, nunca se edita ni se borra.
+// Reglas del proyecto Firebase "hashishi-grow".
+// - usuarios/{uid}: cada persona solo lee y escribe lo suyo. La auditoría solo se agrega.
+// - salas/{sid}: salas que su dueño comparte con emails puntuales. Solo entran el dueño y esos emails (verificados).
+//   Quien figura en "lectores" puede ver, pero no escribir.
 service cloud.firestore {
   match /databases/{database}/documents {
     function propio(uid) { return request.auth != null && request.auth.uid == uid; }
+    function invitado(d) { return request.auth != null && request.auth.token.email_verified == true && request.auth.token.email in d.correos; }
+    function salaValida(d) { return d.correos is list && d.lectores is list && d.correos.size() <= 20 && d.nombre is string && d.nombre.size() <= 200; }
+
     match /usuarios/{uid} {
       allow read, write: if propio(uid);
       match /auditoria/{id} { allow read, create: if propio(uid); allow update, delete: if false; }
       match /{coleccion}/{id} { allow read, write: if propio(uid) && coleccion != 'auditoria'; }
+    }
+
+    match /salas/{sid} {
+      function sala() { return get(/databases/$(database)/documents/salas/$(sid)).data; }
+      function salirme() {
+        let mail = [request.auth.token.email];
+        return invitado(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correos', 'lectores'])
+          && request.resource.data.correos == resource.data.correos.removeAll(mail)
+          && request.resource.data.lectores == resource.data.lectores.removeAll(mail);
+      }
+      allow read: if propio(resource.data.dueno) || invitado(resource.data);
+      allow create: if propio(request.resource.data.dueno) && salaValida(request.resource.data);
+      allow update: if (propio(resource.data.dueno) && request.resource.data.dueno == resource.data.dueno && salaValida(request.resource.data)) || salirme();
+      allow delete: if propio(resource.data.dueno);
+      match /items/{id} {
+        allow read: if propio(sala().dueno) || invitado(sala());
+        allow write: if propio(sala().dueno) || (invitado(sala()) && !(request.auth.token.email in sala().lectores));
+      }
     }
     match /{document=**} { allow read, write: if false; }
   }
