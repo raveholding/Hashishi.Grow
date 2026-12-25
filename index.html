@@ -490,11 +490,11 @@
       <!-- Footer Sidebar: Estado Offline-First, Bloqueo PIN & Export -->
       <div class="p-4 border-t border-slate-800/80 space-y-2.5">
         <div class="flex items-center justify-between text-xs bg-slate-900/90 px-3 py-2 rounded-lg border border-slate-800">
-          <span class="flex items-center gap-2 text-slate-300">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            LocalStorage Sync
+          <span class="flex items-center gap-2 text-slate-300 min-w-0">
+            <span id="nube-estado-punto" class="w-2 h-2 shrink-0 rounded-full bg-slate-400"></span>
+            <span id="nube-estado-texto" class="truncate">Solo este dispositivo</span>
           </span>
-          <span class="font-mono text-emerald-400">100% OK</span>
+          <button onclick="HashishiNube.abrirCuenta()" class="font-mono text-emerald-400 hover:text-emerald-300 cursor-pointer shrink-0 ml-2">Mi cuenta</button>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <button onclick="exportDataJSON()" class="flex items-center justify-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 px-2 rounded-lg border border-slate-700 transition cursor-pointer" title="Descargar respaldo completo">
@@ -1155,6 +1155,7 @@
       <button onclick="cerrarMenuMovil(); openVoiceModal()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="mic" class="w-4 h-4"></i> Nota de voz</button>
       <button onclick="cerrarMenuMovil(); exportDataJSON()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="download" class="w-4 h-4"></i> Descargar respaldo</button>
       <button onclick="cerrarMenuMovil(); document.getElementById('import-backup-input').click()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="upload" class="w-4 h-4"></i> Importar respaldo</button>
+      <button onclick="cerrarMenuMovil(); HashishiNube.abrirCuenta()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"><i data-lucide="cloud" class="w-4 h-4 text-sky-400"></i> <span class="flex-1 text-left">Mi cuenta y nube</span><span id="nube-estado-movil" class="text-[10px] font-mono text-slate-400"></span></button>
       <button onclick="cerrarMenuMovil(); lockSessionWithPin()" class="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-amber-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="log-out" class="w-4 h-4"></i> Salir</button>
       <div class="flex items-center gap-2 p-1 pr-3 mt-1 rounded-xl bg-slate-800/60 border border-slate-800 text-xs">
         <button onclick="cycleTheme()" class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-slate-200 hover:bg-slate-700 cursor-pointer"><i data-lucide="sun-moon" class="w-3.5 h-3.5"></i> Claro / Oscuro</button>
@@ -1952,7 +1953,10 @@
   <!-- LÓGICA DE APLICACIÓN (PERSISTENCIA, TRAZABILIDAD, VOZ, QR, STOCK)     -->
   <!-- ===================================================================== -->
   <script>
-    const STORAGE_KEY = 'hashishi_grow_v2_state'; // v2: app en limpio (sin datos de demo)
+    const STORAGE_KEY_BASE = 'hashishi_grow_v2_state'; // v2: app en limpio (sin datos de demo). Modo sin cuenta.
+    const SESSION_UID_KEY = 'hashishi_grow_session_uid';
+    // Con cuenta en la nube, cada persona tiene su propia copia local: hashishi_grow_v2_state__<uid>
+    let STORAGE_KEY = (function () { try { const u = sessionStorage.getItem(SESSION_UID_KEY); return u ? STORAGE_KEY_BASE + '__' + u : STORAGE_KEY_BASE; } catch (e) { return STORAGE_KEY_BASE; } })();
     const PIN_STORAGE_KEY = 'hashishi_grow_pin_code';
     const SESSION_STORAGE_KEY = 'hashishi_grow_session_operator';
     const DEFAULT_PIN = '4200';
@@ -2015,8 +2019,42 @@
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
+        navigator.serviceWorker.register('sw.js').then((reg) => {
+          const avisar = (w) => mostrarAvisoActualizacion(w);
+          if (reg.waiting && navigator.serviceWorker.controller) avisar(reg.waiting);
+          reg.addEventListener('updatefound', () => {
+            const w = reg.installing;
+            if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) avisar(w); });
+          });
+          // Busca versiones nuevas al volver a la app y cada 30 minutos
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+          setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        }).catch(() => {});
       });
+      let recargandoPorVersion = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!window.__actualizandoApp || recargandoPorVersion) return;
+        recargandoPorVersion = true;
+        location.reload();
+      });
+    }
+
+    // Aviso "Hay una versión nueva": se actualiza con un toque (sin borrar datos)
+    function mostrarAvisoActualizacion(worker) {
+      if (document.getElementById('aviso-version')) return;
+      const d = document.createElement('div');
+      d.id = 'aviso-version';
+      d.className = 'themed fixed left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-1.5rem)] max-w-sm flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-2xl shadow-black/40 text-sm';
+      d.style.bottom = 'max(5.5rem, calc(env(safe-area-inset-bottom) + 5rem))';
+      d.innerHTML = '<span class="flex-1 text-slate-100"><b>Hay una versión nueva</b><span class="block text-xs text-slate-400">Tus datos no se tocan.</span></span>' +
+        '<button id="aviso-version-btn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs cursor-pointer">Actualizar</button>';
+      document.body.appendChild(d);
+      document.getElementById('aviso-version-btn').onclick = () => {
+        window.__actualizandoApp = true;
+        d.querySelector('button').textContent = 'Actualizando…';
+        try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+        setTimeout(() => location.reload(), 2500);
+      };
     }
 
     // App en limpio: sin datos de ejemplo. Los datos se cargan desde la app.
@@ -2170,6 +2208,7 @@
 
     function handlePinLogin(e) {
       e.preventDefault();
+      if (window.HashishiNube && HashishiNube.enDesbloqueo()) return HashishiNube.desbloquearConPin(document.getElementById('pin-input').value.trim());
       const enteredPin = document.getElementById('pin-input').value.trim();
       const operator = document.getElementById('login-operator-select').value;
       const validPin = getStoredPin();
@@ -2215,11 +2254,13 @@
 
     function lockSessionWithPin() {
       auditar('Salida del sistema');
+      if (window.HashishiNube && HashishiNube.activa()) { HashishiNube.bloquear(); return; }
       activeOperator = null;
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       document.getElementById('main-app-shell').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
       updateLoginPreviewCards();
+      if (window.HashishiNube) HashishiNube.mostrarLogin();
       showToast('Sesión cerrada', 'info');
     }
 
@@ -2274,6 +2315,7 @@
         showToast('No se pudo guardar: el almacenamiento del navegador está lleno', 'warning');
       }
       syncStateToServiceWorker();
+      if (window.HashishiNube) HashishiNube.alGuardar();
     }
 
     // Guarda el estado y deja el estado anterior en la pila de "Deshacer".
@@ -3949,7 +3991,8 @@
 
     // ==================== UTILIDADES & EXPORTACIÓN ====================
     // ==================== AUDITORÍA (registro inalterable de cambios) ====================
-    const AUDIT_KEY = 'hashishi_grow_audit';
+    const AUDIT_KEY_BASE = 'hashishi_grow_audit';
+    let AUDIT_KEY = STORAGE_KEY === STORAGE_KEY_BASE ? AUDIT_KEY_BASE : AUDIT_KEY_BASE + '__' + STORAGE_KEY.split('__')[1];
     const CICLO_LOG_KEY = 'hashishi_grow_ciclo_log';
 
     function hashTexto(str) {
@@ -3969,6 +4012,7 @@
         log.push(e);
         if (log.length > 5000) log.splice(0, log.length - 5000);
         localStorage.setItem(AUDIT_KEY, JSON.stringify(log));
+        if (window.HashishiNube) HashishiNube.alAuditar(e);
       } catch (err) { /* sin espacio: no bloquea la app */ }
     }
     function resumenCambio(prevJSON, nuevo) {
@@ -5178,5 +5222,6 @@ Tenés acceso en tiempo real al estado de las salas, lotes, inventario y trazabi
     };
   </script>
   <script src="cuidados-ui.js"></script>
+  <script src="nube.js"></script>
 </body>
 </html>

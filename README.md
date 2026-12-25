@@ -87,3 +87,14 @@ icons/                 Íconos de la app
 ```
 
 Al modificar archivos, subí `CACHE_VERSION` en `sw.js` para que los dispositivos con la app instalada reciban la versión nueva.
+
+## Cuenta y nube privada (Firebase)
+
+- **Ingreso:** con Google o con email y contraseña (crear cuenta, confirmar email y recuperar contraseña).
+- **Ficha:** nombre, apellido, celular y email de cada persona.
+- **¿Quién sos?:** cada dispositivo recuerda las personas que entraron. Se abre con un **PIN propio** o con **huella / rostro**. Después de 5 PIN incorrectos pide ingresar de nuevo con la cuenta.
+- **Privado:** cada cuenta guarda sus datos en `usuarios/{uid}` y nadie más puede leerlos (ver `firestore.rules`). Si dos personas usan el mismo celular, cada una ve solo lo suyo.
+- **Sin internet:** todo se guarda primero en el dispositivo y se sube solo al volver la conexión. Los cambios hechos en otro dispositivo llegan en vivo.
+- **Pasar los datos sin cuenta:** al entrar por primera vez, la app ofrece «Subir a mi cuenta» los datos cargados antes en ese dispositivo (también desde «Mi cuenta y nube»). Los datos sin cuenta no se borran.
+- **Sin cuenta:** la app sigue funcionando como antes, solo en ese dispositivo.
+- **Versión nueva:** cuando hay una actualización aparece «Hay una versión nueva → Actualizar». No hace falta borrar el caché.

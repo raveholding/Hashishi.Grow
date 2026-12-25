@@ -1,6 +1,6 @@
 // Service worker de Hashishi Grow: instalación, modo offline y alertas de riego.
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'hashishi-grow-v11';
+const CACHE_VERSION = 'hashishi-grow-v12';
 const DATA_CACHE = 'hashishi-data'; // copia de los datos para revisar el riego en segundo plano
 const APP_SHELL = [
   './',
@@ -10,6 +10,7 @@ const APP_SHELL = [
   './cuidados.js',
   './cuidados-ui.js',
   './plantas-db.js',
+  './nube.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -23,8 +24,13 @@ importScripts('./riego.js', './cuidados.js', './ciclo.js');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' }))))
   );
+});
+
+// La versión nueva espera hasta que la persona toca "Actualizar" (así no se recarga mientras carga datos)
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -47,13 +53,16 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (NO_CACHE_HOSTS.includes(url.hostname)) return;
+  // Nube (Firebase: ingreso y base de datos): nunca pasa por el caché del service worker
+  if (/(^|\.)googleapis\.com$|(^|\.)firebaseapp\.com$|(^|\.)google\.com$|(^|\.)gstatic\.com$/.test(url.hostname) && !url.pathname.startsWith('/firebasejs/')) return;
   if (url.pathname.endsWith('/__hashishi-state.json')) return;
 
-  // Página y motor de riego: primero red (para recibir actualizaciones), si falla, caché.
-  if (request.mode === 'navigate' || url.pathname.endsWith('/riego.js') || url.pathname.endsWith('/cuidados.js') || url.pathname.endsWith('/cuidados-ui.js') || url.pathname.endsWith('/plantas-db.js')) {
+  // Archivos de la app (página y scripts propios): primero red, revalidando, para recibir siempre la última versión.
+  const propio = url.origin === self.location.origin;
+  if (request.mode === 'navigate' || (propio && /\.(js|html|webmanifest)$/.test(url.pathname))) {
     const cacheKey = request.mode === 'navigate' ? './index.html' : request;
     event.respondWith(
-      fetch(request)
+      fetch(request.mode === 'navigate' ? new Request(request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(request, { cache: 'no-cache' }))
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
@@ -61,7 +70,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(cacheKey))
+        .catch(() => caches.match(cacheKey).then((r) => r || caches.match('./index.html')))
     );
     return;
   }
