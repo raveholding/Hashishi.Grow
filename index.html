@@ -871,7 +871,7 @@
           </div>
 
           <div class="hidden bg-slate-900/80 border border-amber-500/20 rounded-2xl p-4 space-y-3">
-            <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i> Sugerencias inteligentes <span class="text-[11px] font-normal text-slate-400">según clima, etapa y tu bitácora</span></h3>
+            <h3 class="text-sm font-semibold text-white flex flex-wrap items-center gap-x-2 gap-y-0.5"><i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i> <span class="shrink-0">Sugerencias inteligentes</span> <span class="text-[11px] font-normal text-slate-400">según clima, etapa y tu bitácora</span></h3>
             <div id="cuidados-sugerencias" class="space-y-2"></div>
           </div>
 
@@ -1606,8 +1606,8 @@
             <input type="number" id="new-lote-cantidad" required min="1" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono" />
           </div>
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Etapa Inicial</label>
-            <select id="new-lote-etapa" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
+            <label class="block text-[11px] text-slate-400 mb-1">Etapa actual</label>
+            <select id="new-lote-etapa" onchange="syncFechaEtapa(true)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
               <option value="Germinación / Enraizado">Germinación</option>
               <option value="Vegetativo">Vegetativo</option>
               <option value="Floración / Fructificación">Floración</option>
@@ -1623,10 +1623,14 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Fecha de inicio</label>
-            <input type="date" id="new-lote-fecha" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+            <label for="new-lote-fecha" class="block text-[11px] text-slate-400 mb-1">Inicio del cultivo</label>
+            <input type="date" id="new-lote-fecha" onchange="syncFechaEtapa(false)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+          </div>
+          <div id="field-lote-etapa-fecha">
+            <label for="new-lote-etapa-fecha" id="new-lote-etapa-fecha-label" class="block text-[11px] text-slate-400 mb-1">En esta etapa desde</label>
+            <input type="date" id="new-lote-etapa-fecha" oninput="this.dataset.tocada='1'" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Dónde está plantado</label>
@@ -3660,6 +3664,8 @@
         if (sala && sala.tipoEspacio === 'exterior') setSelect('new-lote-sistema', 'Tierra (exterior)');
         document.getElementById('new-lote-fecha').value = new Date().toISOString().split('T')[0];
       }
+      document.getElementById('new-lote-etapa-fecha').dataset.tocada = '';
+      syncFechaEtapa(true);
       toggleLoteContenedorFields();
       const salaSel = appState.salas.find(s => s.id === select.value);
       if (!lote && salaSel) document.getElementById('lote-modal-title').textContent = `Agregar plantas en ${salaSel.nombre}`;
@@ -3700,6 +3706,21 @@
       return prefix + String(n).padStart(3, '0');
     }
 
+    // "En esta etapa desde": es la fecha que cuenta los días de floración, vegetativo, etc.
+    function syncFechaEtapa(cambioEtapa) {
+      const etapa = document.getElementById('new-lote-etapa').value;
+      const k = HashishiCiclo.faseDeEtapa(etapa);
+      const campo = document.getElementById('new-lote-etapa-fecha');
+      const inicio = document.getElementById('new-lote-fecha').value;
+      const lote = appState.lotes.find(l => l.id === document.getElementById('edit-lote-id').value);
+      const nombre = (HashishiCiclo.FASES.find(f => f.k === k) || {}).nombre;
+      document.getElementById('field-lote-etapa-fecha').classList.toggle('hidden', k === 'germinacion');
+      document.getElementById('new-lote-etapa-fecha-label').textContent = nombre ? `${nombre} desde` : 'En esta etapa desde';
+      campo.max = HashishiCiclo.hoyStr();
+      if (lote) { if (cambioEtapa) campo.value = (lote.ciclo && lote.ciclo[k] && lote.ciclo[k].inicio) || HashishiCiclo.hoyStr(); }
+      else if (!campo.dataset.tocada) campo.value = inicio;
+    }
+
     function createNewLote(e) {
       e.preventDefault();
       const editId = document.getElementById('edit-lote-id').value;
@@ -3716,17 +3737,28 @@
         macetaLitros: parseFloat(document.getElementById('new-lote-maceta').value) || null
       };
       if (datos.contenedor !== 'maceta') datos.macetaLitros = null;
+      const faseK = HashishiCiclo.faseDeEtapa(datos.etapa);
+      const fechaEtapa = faseK === 'germinacion' ? datos.fechaInicio : (document.getElementById('new-lote-etapa-fecha').value || datos.fechaInicio);
+      if (fechaEtapa > HashishiCiclo.hoyStr() && faseK !== 'germinacion') { showToast('La fecha de la etapa no puede ser futura', 'warning'); return; }
+      if (fechaEtapa < datos.fechaInicio) { showToast('La etapa no puede empezar antes que el cultivo: revisá las dos fechas', 'warning'); return; }
 
       if (editId) {
         const lote = appState.lotes.find(l => l.id === editId);
         if (!lote) return;
         const cambioNombre = lote.nombre !== datos.nombre;
         const cambioEtapa = lote.etapa !== datos.etapa;
+        HashishiCiclo.asegurarCiclo(lote, appState.trazabilidad);
+        if (lote.fechaInicio !== datos.fechaInicio && lote.ciclo.germinacion.inicio) lote.ciclo.germinacion.inicio = datos.fechaInicio;
         Object.assign(lote, datos);
+        marcarInicioFase(lote, lote.etapa, fechaEtapa);
         if (cambioEtapa) {
-          marcarInicioFase(lote, lote.etapa, HashishiCiclo.hoyStr());
-          appState.trazabilidad.unshift(nuevoRegistro(lote, 'Cambio de Etapa', `Etapa actualizada a: ${lote.etapa}`, { registro: 'etapa', fase: HashishiCiclo.faseDeEtapa(lote.etapa) }));
+          appState.trazabilidad.unshift(nuevoRegistro(lote, 'Cambio de Etapa', `Etapa actualizada a: ${lote.etapa}`, { registro: 'etapa', fase: faseK }, `${fechaEtapa} ${getFormattedNow().slice(11)}`));
+        } else {
+          // Corrección de fecha: el registro del cambio de etapa queda con la misma fecha
+          const reg = appState.trazabilidad.find(t => t.loteId === lote.id && t.datos && t.datos.registro === 'etapa' && t.datos.fase === faseK);
+          if (reg && String(reg.fecha).slice(0, 10) !== fechaEtapa) reg.fecha = `${fechaEtapa} ${String(reg.fecha).slice(11) || '09:00'}`;
         }
+        ordenarBitacora();
         if (cambioNombre) appState.trazabilidad.forEach(t => { if (t.loteId === lote.id) t.loteNombre = lote.nombre; });
         closeModal('modal-new-lote');
         saveState(`editar lote ${lote.nombre}`);
@@ -3741,6 +3773,7 @@
         nombres.slice().reverse().forEach(nombre => {
           const id = nextLoteId();
           appState.lotes.unshift(Object.assign({ id, ultimoPh: null, ultimoEc: null, pesoHumedo: 0, pesoSeco: 0 }, datos, { nombre }));
+          marcarInicioFase(appState.lotes[0], datos.etapa, fechaEtapa);
           appState.trazabilidad.unshift({
             id: newLogId(), fecha: getFormattedNow(), loteId: id, loteNombre: nombre, tipo: 'Creación de Lote',
             detalle: `Alta de planta (${datos.cantidad} u.) • ${datos.tipo} • Sistema: ${datos.sistema}${datos.origen ? ' • Origen: ' + datos.origen : ''}`,
@@ -3764,6 +3797,7 @@
       }, datos);
 
       appState.lotes.unshift(nuevoLote);
+      marcarInicioFase(nuevoLote, datos.etapa, fechaEtapa);
       appState.trazabilidad.unshift({
         id: newLogId(),
         fecha: getFormattedNow(),

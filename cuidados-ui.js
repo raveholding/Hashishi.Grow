@@ -120,15 +120,15 @@ function renderCuidados() {
       : `<button onclick="aceptarSugerencia('${esc(s.clave)}')" class="shrink-0 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-2 rounded-xl cursor-pointer">Agregar</button>
          <button onclick="descartarSugerencia('${esc(s.clave)}')" class="shrink-0 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="Descartar 2 semanas"><i data-lucide="x" class="w-4 h-4"></i></button>`;
     return `
-      <div class="flex items-start justify-between gap-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
         <div class="flex items-start gap-3 min-w-0">
           <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${t.color}22;color:${t.color}"><i data-lucide="${t.icono}" class="w-4 h-4"></i></div>
           <div class="min-w-0">
-            <p class="text-sm font-semibold text-white">${esc(s.titulo)}</p>
+            <p class="text-sm font-semibold text-white break-words">${esc(s.titulo)}</p>
             <p class="text-[11px] text-slate-400 leading-relaxed">${esc(s.motivo)}${s.intervaloDias ? ` <span class="text-slate-500">Se repetiría cada ${s.intervaloDias} días.</span>` : ''}</p>
           </div>
         </div>
-        <div class="flex items-center gap-1">${boton}</div>
+        <div class="flex items-center gap-1.5 shrink-0 pl-12 sm:pl-0">${boton}</div>
       </div>`;
   }).join('');
 
