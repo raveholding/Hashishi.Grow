@@ -226,9 +226,51 @@
       #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     .lote-tab { margin-bottom: -1px; }
+    /* Ingreso: el de Vincular Business con los colores de Hashishi */
+    #auth-screen { --lg-card:#fff; --lg-bd:rgba(6,19,23,.13); --lg-tx:#0c1f1a; --lg-mu:#52665f; --lg-ac:#1f7f56; --lg-ac2:#1a6d4a; --lg-on:#fff; --lg-in:#f7faf8; --lg-er:#b3261e; }
+    .dark #auth-screen { --lg-card:#0c1a18; --lg-bd:rgba(255,255,255,.12); --lg-tx:#f2f7f6; --lg-mu:#9db3ab; --lg-ac:#56d096; --lg-ac2:#74dcaa; --lg-on:#061317; --lg-in:#081311; --lg-er:#ff9a92; }
+    .lg-centro { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; padding:8px 0; }
+    .lg-card { width:100%; max-width:26rem; margin:auto; background:var(--lg-card); border:1px solid var(--lg-bd); border-radius:18px; padding:clamp(12px,2.6dvh,24px) clamp(14px,4vw,22px); color:var(--lg-tx); box-shadow:0 18px 50px rgba(6,19,23,.10); }
+    .lg-card * { box-sizing:border-box; }
+    .lg-id { text-align:center; margin-bottom:clamp(8px,1.6dvh,14px); }
+    .lg-id img { height:clamp(40px,7.5dvh,58px); width:auto; margin:0 auto clamp(4px,1dvh,8px); background:#07120f; border-radius:14px; padding:6px; }
+    .lg-id h1 { margin:0; font-size:clamp(19px,3dvh,23px); font-weight:700; letter-spacing:-.01em; line-height:1.2; text-wrap:balance; }
+    .lg-id p { margin:2px 0 0; font-size:14px; line-height:1.4; color:var(--lg-mu); overflow-wrap:anywhere; }
+    .lg-card label { display:block; font-size:13px; font-weight:600; color:var(--lg-mu); margin:clamp(6px,1.3dvh,12px) 0 5px; }
+    .lg-card input { width:100%; min-width:0; height:clamp(42px,6.4dvh,48px); padding:0 14px; border-radius:10px; border:1px solid var(--lg-bd); background:var(--lg-in); color:var(--lg-tx); font-size:16px; }
+    .lg-card input:focus { outline:none; border-color:var(--lg-ac); box-shadow:0 0 0 3px color-mix(in srgb, var(--lg-ac) 25%, transparent); }
+    .lg-card button:focus-visible { outline:2px solid var(--lg-ac); outline-offset:2px; }
+    .lg-card button { cursor:pointer; }
+    .lg-pw { position:relative; } .lg-pw input { padding-right:48px; }
+    .lg-eye { position:absolute; right:2px; top:0; bottom:0; width:44px; display:grid; place-items:center; color:var(--lg-mu); } .lg-eye.on { color:var(--lg-ac); } .lg-eye svg { width:19px; height:19px; }
+    .lg-g { width:100%; height:clamp(42px,6.4dvh,48px); display:flex; align-items:center; justify-content:center; gap:10px; border:1px solid var(--lg-bd); border-radius:10px; font-size:15px; font-weight:600; background:var(--lg-in); } .lg-g:hover { border-color:var(--lg-ac); }
+    .lg-or { display:flex; align-items:center; gap:10px; color:var(--lg-mu); font-size:13px; margin:clamp(6px,1.3dvh,12px) 0; } .lg-or::before, .lg-or::after { content:""; flex:1; height:1px; background:var(--lg-bd); }
+    .lg-quick > b { display:block; font-size:14px; margin-bottom:6px; }
+    .lg-qs { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:128px; overflow:auto; margin-bottom:clamp(8px,1.4dvh,14px); scrollbar-width:none; }
+    .lg-qs button { text-align:left; display:grid; gap:1px; padding:8px 12px; min-width:0; border-radius:12px; border:1px solid var(--lg-bd); background:var(--lg-in); }
+    .lg-qs button:hover { border-color:var(--lg-ac); }
+    .lg-qs span { font-weight:700; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lg-qs small { font-size:12px; color:var(--lg-mu); line-height:1.3; }
+    .lg-qs .pri { background:var(--lg-ac); border-color:var(--lg-ac); color:var(--lg-on); } .lg-qs .pri small { color:var(--lg-on); opacity:.85; }
+    .lg-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--lg-in); border:1px solid var(--lg-bd); border-radius:12px; padding:4px; }
+    .lg-seg button { font-size:13.5px; font-weight:600; min-height:clamp(34px,5dvh,40px); border-radius:9px; color:var(--lg-mu); } .lg-seg button[aria-selected=true] { background:var(--lg-ac); color:var(--lg-on); }
+    .lg-aux { display:flex; justify-content:space-between; gap:12px; margin-top:4px; }
+    .lg-link { color:var(--lg-ac); font-size:13.5px; font-weight:600; padding:6px 0; } .lg-link:hover { text-decoration:underline; } .lg-back { display:block; margin:clamp(2px,.8dvh,8px) auto 0; }
+    .lg-er { color:var(--lg-mu); font-size:14px; line-height:1.4; margin-top:6px; } .lg-er:empty { display:none; } .lg-er.mal { color:var(--lg-er); }
+    .lg-go { position:relative; width:100%; height:clamp(44px,6.6dvh,50px); margin-top:clamp(6px,1.2dvh,12px); border-radius:10px; background:var(--lg-ac); color:var(--lg-on); font-size:16px; font-weight:700; } .lg-go:hover { background:var(--lg-ac2); }
+    .lg-go:disabled { opacity:.85; color:transparent; } .lg-go:disabled > * { opacity:0; }
+    .lg-go:disabled::after { content:""; position:absolute; left:50%; top:50%; width:20px; height:20px; margin:-10px 0 0 -10px; border:3px solid transparent; border-top-color:var(--lg-on); border-right-color:var(--lg-on); border-radius:50%; animation:lg-gira .7s linear infinite; }
+    @keyframes lg-gira { to { transform:rotate(360deg); } }
+    .lg-huella { display:flex; align-items:center; justify-content:center; gap:10px; margin:0 0 clamp(8px,1.4dvh,14px); } .lg-huella svg { width:22px; height:22px; }
+    .lg-dos { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .lg-c { min-width:0; }
+    .lg-help { font-size:14px; line-height:1.5; color:var(--lg-mu); background:var(--lg-in); border:1px solid var(--lg-bd); border-radius:12px; padding:12px 14px; } .lg-help p + p { margin-top:8px; }
+    .lg-ops { display:grid; gap:8px; } .lg-op { display:flex; align-items:center; gap:14px; text-align:left; padding:12px 14px; min-height:62px; border:1px solid var(--lg-bd); border-radius:12px; background:var(--lg-in); } .lg-op:hover { border-color:var(--lg-ac); } .lg-op svg { width:24px; height:24px; color:var(--lg-ac); flex:none; } .lg-op b { display:block; font-size:15px; } .lg-op small { font-size:13px; color:var(--lg-mu); }
+    @media (max-height:790px) and (max-width:1023px) { .lg-id { display:grid; grid-template-columns:auto 1fr; column-gap:12px; text-align:left; align-items:center; } .lg-id img { grid-row:1 / span 2; margin:0; height:46px; } .lg-id h1:last-child { grid-row:1 / span 2; } .lg-id p { align-self:start; margin:0; } .lg-id h1 { align-self:end; } }
+    @media (max-height:700px) { .lg-qs { display:flex; } .lg-qs button { flex:0 0 46%; padding:6px 12px; } .lg-centro { padding:4px 0; } .lg-card { padding:12px 14px; } .lg-card label { margin-top:6px; } .lg-or { margin:6px 0; } .lg-quick > b { margin-bottom:4px; } .lg-aux .lg-link { padding:4px 0; } }
+    @media (prefers-reduced-motion:reduce) { .lg-go:disabled::after { animation-duration:2s; } }
     /* Avisos breves: uno solo, abajo, sin tapar la cabecera. Con una ventana abierta pasan arriba para no tapar sus botones. */
     #toast-container { position: fixed; z-index: 100; left: 0; right: 0; bottom: calc(4.75rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 .75rem; pointer-events: none; }
-    #toast-container.arriba, body:has(#auth-screen:not(.hidden)) #toast-container { bottom: auto; top: max(.75rem, env(safe-area-inset-top)); }
+    body:has(#auth-screen:not(.hidden)) #toast-container { bottom: max(.5rem, env(safe-area-inset-bottom)); }
+    #toast-container.arriba { bottom: auto; top: max(.75rem, env(safe-area-inset-top)); }
     body:has(#aviso-version) #toast-container:not(.arriba) { bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
     @media (min-width: 1024px) { #toast-container:not(.arriba) { bottom: 1.5rem; } }
     .aviso-breve { transition: opacity .2s, transform .2s; }
@@ -237,6 +279,8 @@
     .campana-normal { background: #56d096; color: #061317; }
     .campana-pulso { animation: campana .7s ease-in-out 2; }
     @keyframes campana { 0%,100% { transform: rotate(0); } 25% { transform: rotate(10deg); } 75% { transform: rotate(-10deg); } }
+    .asis-fondo { background:rgba(6,19,23,.55); } .asis-chips { scrollbar-width:none; }
+    @media (min-width:640px) { .asis-fondo { background:none; pointer-events:none; } .asis-fondo > * { pointer-events:auto; } }
     .asis-oye { background: #e11d48; color: #fff; animation: asis-oye 1.4s ease-out infinite; }
     @keyframes asis-oye { 0% { box-shadow: 0 0 0 0 rgba(225,29,72,.45); } 100% { box-shadow: 0 0 0 14px rgba(225,29,72,0); } }
     @media (prefers-reduced-motion: reduce) { .campana-pulso, .asis-oye { animation: none; } }
@@ -253,7 +297,7 @@
   <div id="auth-screen" class="min-h-[100dvh] w-full grid grid-cols-1 lg:grid-cols-12 transition-colors duration-300 bg-[#f3f6f4] dark:bg-[#060b09] text-slate-900 dark:text-slate-100">
 
     <!-- COLUMNA IZQUIERDA: ACCESO (entra completo en una pantalla de celular) -->
-    <div class="lg:col-span-5 xl:col-span-5 flex flex-col h-[100dvh] min-h-[560px] px-5 sm:px-8 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div class="lg:col-span-5 xl:col-span-5 flex flex-col h-[100dvh] px-4 sm:px-8 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 
       <!-- Barra superior -->
       <div class="flex items-center justify-between gap-2 max-w-sm w-full mx-auto shrink-0">
@@ -268,80 +312,8 @@
         </div>
       </div>
 
-      <!-- Contenido centrado -->
-      <div class="flex-1 min-h-0 flex flex-col justify-center max-w-sm w-full mx-auto py-2">
-        <!-- Marca -->
-        <div class="flex flex-col items-center text-center">
-          <div class="w-[clamp(3.5rem,10dvh,4.75rem)] h-[clamp(3.5rem,10dvh,4.75rem)] rounded-2xl bg-[#07120f] ring-1 ring-emerald-500/30 shadow-lg shadow-emerald-900/20 flex items-center justify-center">
-            <img src="icons/logo-mark.png" alt="Hashishi Grow Labs" class="w-[78%] h-[78%]" />
-          </div>
-          <div class="mt-[clamp(0.5rem,1.5dvh,0.9rem)] leading-none">
-            <span class="block text-lg font-extrabold tracking-[0.2em] text-slate-900 dark:text-white">HASHISHI</span>
-            <span class="block text-[10px] font-semibold tracking-[0.42em] mt-1 text-[#a8961f] dark:text-[#d4c25a]">GROW LABS</span>
-          </div>
-        </div>
-
-        <!-- Ingreso con PIN -->
-        <form id="form-pin-login" onsubmit="handlePinLogin(event)" class="mt-[clamp(0.75rem,2.5dvh,1.5rem)] space-y-[clamp(0.5rem,1.4dvh,0.85rem)]">
-          <div class="flex items-center gap-2">
-            <label for="login-operator-select" class="sr-only">Perfil</label>
-            <div class="relative flex-1">
-              <i data-lucide="user-round" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
-              <select id="login-operator-select" class="w-full appearance-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-8 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500">
-                <option value="Master Grower">Master Grower</option>
-                <option value="Operador Sala">Operador de sala y riego</option>
-                <option value="Auditor Stock">Encargado de stock</option>
-              </select>
-              <i data-lucide="chevron-down" class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
-            </div>
-          </div>
-
-          <div class="relative">
-            <label for="pin-input" class="sr-only">PIN</label>
-            <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" required autocomplete="current-password"
-              class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-[clamp(0.55rem,1.6dvh,0.8rem)] text-center font-mono text-xl tracking-[0.5em] font-bold text-slate-900 dark:text-white placeholder:tracking-normal placeholder:text-sm placeholder:font-sans placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" />
-            <button type="button" onclick="togglePinVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer" title="Mostrar u ocultar PIN">
-              <i id="pin-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
-            </button>
-          </div>
-
-          <!-- Teclado numérico -->
-          <div class="grid grid-cols-3 gap-[clamp(0.35rem,1dvh,0.5rem)]">
-              <button type="button" onclick="appendPinDigit('1')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">1</button>
-              <button type="button" onclick="appendPinDigit('2')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">2</button>
-              <button type="button" onclick="appendPinDigit('3')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">3</button>
-              <button type="button" onclick="appendPinDigit('4')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">4</button>
-              <button type="button" onclick="appendPinDigit('5')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">5</button>
-              <button type="button" onclick="appendPinDigit('6')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">6</button>
-              <button type="button" onclick="appendPinDigit('7')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">7</button>
-              <button type="button" onclick="appendPinDigit('8')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">8</button>
-              <button type="button" onclick="appendPinDigit('9')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">9</button>
-              <button type="button" onclick="clearPinDigits()" class="pin-key rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">Borrar</button>
-              <button type="button" onclick="appendPinDigit('0')" class="pin-key rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-mono font-semibold text-base text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">0</button>
-              <button type="button" onclick="backspacePinDigit()" class="pin-key rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" title="Borrar último dígito" aria-label="Borrar último dígito">
-                <i data-lucide="delete" class="w-5 h-5"></i>
-              </button>
-          </div>
-
-          <button type="submit" class="w-full py-[clamp(0.6rem,1.8dvh,0.85rem)] rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 transition cursor-pointer flex items-center justify-center gap-2">
-            <span>Ingresar</span><i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
-
-          <div class="text-center">
-            <button type="button" id="tab-pin-config" onclick="switchAuthSubTab('config')" class="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline-offset-2 hover:underline cursor-pointer">Cambiar PIN</button>
-          </div>
-        </form>
-
-        <!-- Cambiar PIN -->
-        <form id="form-pin-config" onsubmit="handleUpdatePin(event)" class="hidden mt-6 space-y-3">
-          <p class="text-sm font-semibold text-slate-900 dark:text-white text-center">Cambiar PIN</p>
-          <input type="password" id="old-pin-input" inputmode="numeric" maxlength="6" required placeholder="PIN actual" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-          <input type="password" id="new-pin-input" inputmode="numeric" maxlength="6" required placeholder="PIN nuevo (4 a 6 números)" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm cursor-pointer">Guardar PIN</button>
-          <button type="button" id="tab-pin-login" onclick="switchAuthSubTab('login')" class="w-full py-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">Volver</button>
-        </form>
-        <div id="panel-pin-operator" class="hidden"></div><span id="tab-pin-operator" class="hidden"></span>
-      </div>
+      <!-- Ingreso: lo arma nube.js -->
+      <div class="lg-centro"><div id="login-card" class="lg-card"></div></div>
 
       <!-- Pie -->
       <p class="shrink-0 text-center text-[10px] text-slate-400 dark:text-slate-500 tracking-wide">© Hashishi Grow Labs · Hecho en Argentina</p>
@@ -2187,93 +2159,6 @@
       });
     }
 
-    function switchAuthSubTab(tab) {
-      document.getElementById('form-pin-login').classList.toggle('hidden', tab !== 'login');
-      document.getElementById('panel-pin-operator').classList.toggle('hidden', tab !== 'operator');
-      document.getElementById('form-pin-config').classList.toggle('hidden', tab !== 'config');
-
-      const tabs = {
-        login: document.getElementById('tab-pin-login'),
-        operator: document.getElementById('tab-pin-operator'),
-        config: document.getElementById('tab-pin-config')
-      };
-
-      if (tab === 'config') setTimeout(() => document.getElementById('old-pin-input').focus(), 50);
-    }
-
-    function appendPinDigit(digit) {
-      const input = document.getElementById('pin-input');
-      if (input.value.length < 6) {
-        input.value += digit;
-      }
-    }
-
-    function backspacePinDigit() {
-      const input = document.getElementById('pin-input');
-      input.value = input.value.slice(0, -1);
-    }
-
-    function clearPinDigits() {
-      document.getElementById('pin-input').value = '';
-    }
-
-
-    function togglePinVisibility() {
-      const input = document.getElementById('pin-input');
-      const icon = document.getElementById('pin-eye-icon');
-      const isPass = input.type === 'password';
-      input.type = isPass ? 'text' : 'password';
-      icon.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
-      lucide.createIcons();
-    }
-
-    function handlePinLogin(e) {
-      e.preventDefault();
-      if (window.HashishiNube && HashishiNube.enDesbloqueo()) return HashishiNube.desbloquearConPin(document.getElementById('pin-input').value.trim());
-      if (window.HashishiNube) return HashishiNube.entrarPersona(document.getElementById('pin-input').value.trim());
-      const enteredPin = document.getElementById('pin-input').value.trim();
-      const operator = document.getElementById('login-operator-select').value;
-      const validPin = getStoredPin();
-
-      if (enteredPin === validPin) {
-        activeOperator = operator;
-        sessionStorage.setItem(SESSION_STORAGE_KEY, operator);
-        document.getElementById('auth-screen').classList.add('hidden');
-        document.getElementById('main-app-shell').classList.remove('hidden');
-        document.getElementById('sidebar-operator-badge').textContent = operator;
-        document.getElementById('pin-input').value = '';
-        refreshAllUI();
-        showToast(`Bienvenido a Hashishi Grow (${operator})`, 'success');
-        auditar('Ingreso al sistema', operator);
-      } else {
-        showToast('Clave PIN incorrecta.', 'warning');
-        auditar('Intento de ingreso fallido', document.getElementById('login-operator-select').value);
-        document.getElementById('pin-input').value = '';
-      }
-    }
-
-    function handleUpdatePin(e) {
-      e.preventDefault();
-      const oldPin = document.getElementById('old-pin-input').value.trim();
-      const newPin = document.getElementById('new-pin-input').value.trim();
-
-      if (oldPin !== getStoredPin()) {
-        showToast('El PIN actual ingresado no es correcto', 'warning');
-        return;
-      }
-      if (!/^\d{4,6}$/.test(newPin)) {
-        showToast('El nuevo PIN debe tener entre 4 y 6 números', 'warning');
-        return;
-      }
-
-      localStorage.setItem(PIN_STORAGE_KEY, newPin);
-      document.getElementById('old-pin-input').value = '';
-      document.getElementById('new-pin-input').value = '';
-      switchAuthSubTab('login');
-      showToast('Clave PIN actualizada correctamente', 'success');
-      auditar('Cambio de PIN');
-    }
-
     function lockSessionWithPin() {
       auditar('Salida del sistema');
       if (window.HashishiNube && HashishiNube.activa()) { HashishiNube.bloquear(); return; }
@@ -2283,7 +2168,6 @@
       document.getElementById('auth-screen').classList.remove('hidden');
       updateLoginPreviewCards();
       if (window.HashishiNube) HashishiNube.mostrarLogin();
-      showToast('Sesión cerrada', 'info');
     }
 
     function updateLoginPreviewCards() {

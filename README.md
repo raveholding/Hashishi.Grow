@@ -114,3 +114,10 @@ Al modificar archivos, subí `CACHE_VERSION` en `sw.js` para que los dispositivo
 - El micrófono se enciende solo al tocarlo. La voz la interpreta el servicio del navegador (Chrome) y necesita internet.
 - **Campana:** «Para atender» (riego, tareas, ciclo, vencimientos, stock) y «Lo que pasó» (los últimos 60 avisos). «Más tarde» oculta un aviso por 4 horas.
 - Los avisos en pantalla son de a uno, abajo y breves; un toque los saca.
+
+## Ingreso y asistente, como en Vincular Business (2/1/2027)
+
+- **Ingreso:** Google, «¿Quién sos?», huella o rostro, y pestañas «Correo y clave» / «PIN». «Crear cuenta» pide la ficha; después se elige cómo entrar en ese dispositivo. Con 5 PIN mal, espera 2 minutos.
+- **Mi cuenta:** «Cómo entro en este dispositivo» activa o quita la huella, cambia el PIN y marca la forma preferida. La huella también sirve para perfiles sin cuenta.
+- **Asistente:** si falta un dato lo pregunta y vuelve a escuchar solo; entiende números, fechas y horas habladas; elige entre las versiones del dictado; explica por qué no anda el micrófono. En la compu, mantener Alt + V para hablar.
+- **Avisos:** «Listo», «Más tarde», escuchar cada aviso y, opcional, decir en voz alta los urgentes.

@@ -33,7 +33,6 @@
   let usuarioFB = null;    // usuario de Firebase con sesión
   let authResuelto = false;
   let uidActivo = null;    // cuenta abierta en la app
-  let desbloqueoUid = null; // cuenta elegida en "¿Quién sos?" esperando PIN / huella
   let cancelarEscucha = null;
   let listo = false;       // ya se hizo la primera unión con el servidor
   let ambitos = {};        // { personal | sid: { listo, remoto, cancelar } }
@@ -481,7 +480,8 @@
     const c = cuenta(uid);
     if (!c) return;
     c.ultimo = Date.now(); c.intentos = 0; guardarCuenta(c);
-    uidActivo = uid; desbloqueoUid = null;
+    uidActivo = uid;
+    sessionStorage.removeItem(SESSION_PERSONA_KEY);
     usarCuenta(uid);
     activeOperator = nombreDe(c);
     sessionStorage.setItem(SESSION_STORAGE_KEY, activeOperator);
@@ -489,7 +489,6 @@
     $('auth-screen').classList.add('hidden');
     $('main-app-shell').classList.remove('hidden');
     $('sidebar-operator-badge').textContent = activeOperator;
-    $('pin-input').value = '';
     try { localStorage.setItem(ULTIMO_PERFIL_KEY, 'nube:' + uid); } catch (e) {}
     refreshAllUI();
     auditar('Ingreso al sistema', `${activeOperator} · cuenta ${c.email || ''}`);
@@ -510,14 +509,12 @@
     try { updateLoginPreviewCards(); } catch (e) {}
     mostrarVista('inicio');
     actualizarEstado();
-    toast('Sesión cerrada', 'info');
   }
 
   async function cerrarSesionCuenta() {
-    const uid = uidActivo || desbloqueoUid;
+    const uid = uidActivo;
     if (uidActivo) { auditar('Cierre de sesión de la cuenta'); bloquear(); }
     if (A) { try { await A.salir(); } catch (e) {} }
-    desbloqueoUid = null;
     mostrarVista('inicio');
     if (uid) toast('Cerraste la sesión de la cuenta en este dispositivo.', 'info');
   }
@@ -561,229 +558,176 @@
     if (!c.nombre && u.displayName) { const p = u.displayName.split(' '); c.nombre = c.nombre || p[0]; c.apellido = c.apellido || p.slice(1).join(' '); }
     guardarCuenta(c);
     mostrarMsg('');
-    const completa = !!((ficha && ficha.nombre) || (ficha === undefined && c.nombre && c.pin));
-    if (!completa || !c.pin) abrirFicha(c, completa);
-    else entrar(u.uid);
+    const quien = { v: 'nube:' + u.uid, tipo: 'cuenta', id: u.uid, x: c };
+    L.quien = quien; L.sel = quien.v;
+    let completa = !!((ficha && ficha.nombre) || (ficha === undefined && c.nombre));
+    if (L.nueva) { guardarFichaDe(quien, L.nueva); L.nueva = null; completa = true; }
+    if (!completa) mostrarVista('ficha');
+    else if (!c.pin && !c.bio && c.pref !== 'mail') mostrarVista('como');
+    else entrarComo(quien);
   }
 
   // ==================== PIN y huella ====================
-  // Se entra siempre por la pantalla de PIN. En "Perfil" aparecen los perfiles sin cuenta y las cuentas de la nube.
   const ULTIMO_PERFIL_KEY = 'hashishi_grow_ultimo_perfil';
-  function enDesbloqueo() { return !!desbloqueoUid; }
+  const BLOQUEO_KEY = 'hashishi_grow_bloqueo_pin';
   async function esperarAuth() {
     cargarFirebase();
     for (let i = 0; i < 60 && !authResuelto; i++) await new Promise((r) => setTimeout(r, 100));
   }
-  async function desbloquearConPin(pin) {
-    const c = cuenta(desbloqueoUid);
-    if (!c) return;
-    await esperarAuth();
-    if (!usuarioFB || usuarioFB.uid !== c.uid) { pedirIngreso(c); return; }
-    if (!c.pin) { abrirFicha(c, true); return; }
-    const h = await sha256(c.uid + ':' + pin);
-    if (h === c.pin) { entrar(c.uid); return; }
-    c.intentos = (c.intentos || 0) + 1; guardarCuenta(c);
-    $('pin-input').value = '';
-    if (c.intentos >= MAX_INTENTOS_PIN) {
-      delete c.pin; c.intentos = 0; guardarCuenta(c);
-      toast('Demasiados intentos: ingresá de nuevo con tu cuenta y elegí un PIN nuevo.', 'warning');
-      if (A) { try { await A.salir(); } catch (e) {} }
-      mostrarVista('inicio');
-      return;
-    }
-    toast(`PIN incorrecto (${MAX_INTENTOS_PIN - c.intentos} intento(s) más)`, 'warning');
-  }
+  const guardarQuien = (s) => {
+    if (s.tipo === 'cuenta') { guardarCuenta(s.x); return; }
+    const l = personas(), i = l.findIndex((p) => p.id === s.id);
+    if (i >= 0) { l[i] = s.x; guardarPersonas(l); }
+  };
+  const conSesion = (s) => s.tipo === 'persona' || !!(usuarioFB && usuarioFB.uid === s.id);
 
   async function bioDisponible() {
     // En algunos celulares esta consulta tarda o no contesta: no puede frenar el ingreso
     try { return !!(window.PublicKeyCredential && await Promise.race([PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(), new Promise((r) => setTimeout(() => r(false), 1500))])); } catch (e) { return false; }
   }
-  async function registrarBio(c) {
+  async function registrarBio(s) {
     const cred = await navigator.credentials.create({ publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       rp: { name: 'Hashishi Grow', id: location.hostname },
-      user: { id: new TextEncoder().encode(c.uid), name: c.email || c.uid, displayName: nombreDe(c) },
+      user: { id: new TextEncoder().encode(s.id), name: s.x.email || nombreDe(s.x), displayName: nombreDe(s.x) },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
       timeout: 60000
     } });
-    c.bio = b64(cred.rawId); guardarCuenta(c);
+    s.x.bio = b64(cred.rawId); s.x.pref = 'bio'; guardarQuien(s);
   }
-  async function verificarBio(c) {
-    await navigator.credentials.get({ publicKey: {
-      challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rpId: location.hostname,
-      allowCredentials: [{ type: 'public-key', id: desdeB64(c.bio), transports: ['internal'] }],
+  async function verificarBio(s) {
+    const reto = crypto.getRandomValues(new Uint8Array(32));
+    const c = await navigator.credentials.get({ publicKey: {
+      challenge: reto, rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: desdeB64(s.x.bio), transports: ['internal'] }],
       userVerification: 'required', timeout: 60000
     } });
+    const d = JSON.parse(new TextDecoder().decode(c.response.clientDataJSON)), a = new Uint8Array(c.response.authenticatorData);
+    if (b64(c.rawId) !== s.x.bio || d.type !== 'webauthn.get' || d.challenge !== b64(reto) || d.origin !== location.origin || !(a[32] & 4)) throw new Error('huella no válida');
   }
-  async function desbloquearConBio() {
-    const c = cuenta(desbloqueoUid);
-    if (!c || !c.bio) return;
-    await esperarAuth();
-    if (!usuarioFB || usuarioFB.uid !== c.uid) { pedirIngreso(c); return; }
-    try { await verificarBio(c); entrar(c.uid); }
-    catch (e) { toast('No se pudo verificar la huella o el rostro. Usá tu PIN.', 'warning'); }
-  }
+  const errorBio = (e) => (e && (e.name === 'NotAllowedError' || e.name === 'AbortError') ? 'No se confirmó. Probá de nuevo o entrá de otra forma.' : 'No se pudo usar la huella en este dispositivo. Entrá de otra forma.');
 
-  // ==================== Pantalla de ingreso ====================
-  const GOOGLE_SVG = '<svg viewBox="0 0 48 48" class="w-4 h-4 shrink-0"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-  const BTN_SEC = 'w-full flex items-center justify-center gap-2 py-[clamp(0.45rem,1.3dvh,0.65rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-sm font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer';
-  const INPUT = 'w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500';
+  // ==================== Pantalla de ingreso (la misma de Vincular Business) ====================
+  const GOOGLE_SVG = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  const OJO = '<i data-lucide="eye"></i>';
+  const PIN_A = 'inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••"';
+  const lgClave = (id, ac, x) => `<div class="lg-pw"><input id="${id}" type="password" autocomplete="${ac}" autocapitalize="none" spellcheck="false" ${x || ''} /><button type="button" class="lg-eye" data-ojo="${id}" aria-label="Mostrar u ocultar">${OJO}</button></div>`;
+  const lgCampo = (id, l, t, ac, v, x) => `<div class="lg-c"><label for="${id}">${l}</label><input id="${id}" type="${t}" autocomplete="${ac}" value="${escH(v || '')}" ${x || 'maxlength="40"'} /></div>`;
+  const lgCorreo = (v) => lgCampo('lg-mail', 'Correo', 'email', 'username', v, 'maxlength="120" inputmode="email" autocapitalize="none" spellcheck="false"');
+  const lgBoton = (t) => `<div class="lg-er" id="lg-er" role="alert"></div><button type="submit" class="lg-go" id="lg-go">${t}</button>`;
+  const lgVolver = '<button type="button" class="lg-link lg-back" data-vista="ingresar">← Volver</button>';
+  const correoOk = (m) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(m);
+  const L = { vista: 'ingresar', modo: '', sel: '', bio: false, nueva: null, quien: null, msg: '', err: false };
 
-  function inyectarLogin() {
-    const form = $('form-pin-login');
-    if (!form || $('auth-nube')) return;
-    const sel = $('login-operator-select');
-    // El selector queda oculto; se elige desde el botón, que abre la lista de personas
-    const caja = sel.closest('div.relative'); caja.classList.add('hidden');
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.id = 'perfil-boton';
-    btn.className = 'w-full min-w-0 flex items-center gap-3 px-2.5 py-[clamp(0.35rem,1dvh,0.55rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40';
-    btn.onclick = abrirPerfiles;
-    caja.parentElement.appendChild(btn);
-
-    // Panel de email (se abre desde el botón "Email")
-    const panel = document.createElement('div');
-    panel.id = 'auth-nube';
-    panel.className = 'hidden mt-[clamp(0.75rem,2.5dvh,1.5rem)] space-y-2';
-    panel.innerHTML = `
-      <p class="text-sm font-semibold text-slate-900 dark:text-white text-center">Ingresar con email</p>
-      <form id="nube-form-email" class="space-y-2" autocomplete="on">
-        <input id="nube-email" type="email" required autocomplete="username" placeholder="Tu email" class="${INPUT}" />
-        <input id="nube-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="Contraseña (6 o más)" class="${INPUT}" />
-        <div class="grid grid-cols-2 gap-2">
-          <button type="submit" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm cursor-pointer">Ingresar</button>
-          <button type="button" id="nube-btn-crear" class="py-2.5 rounded-xl border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-sm cursor-pointer hover:bg-emerald-500/10">Crear cuenta</button>
-        </div>
-        <div class="flex items-center justify-between text-xs">
-          <button type="button" id="nube-btn-olvido" class="text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer">¿Olvidaste la contraseña?</button>
-          <button type="button" id="nube-btn-volver-email" class="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">← Volver al PIN</button>
-        </div>
-      </form>
-      <p id="nube-msg" class="hidden text-xs text-center text-slate-500 dark:text-slate-400"></p>`;
-    form.parentNode.insertBefore(panel, form);
-
-    // Debajo del botón Ingresar: huella, mensajes y la cuenta en la nube (opcional)
-    const extra = document.createElement('div');
-    extra.id = 'nube-extra';
-    extra.className = 'space-y-[clamp(0.4rem,1.1dvh,0.6rem)]';
-    extra.innerHTML = `
-      <button type="button" id="nube-btn-bio" class="hidden ${BTN_SEC}"><i data-lucide="fingerprint" class="w-4 h-4 text-emerald-500"></i><span>Usar huella o rostro</span></button>
-      <p id="nube-msg-pin" class="hidden text-xs text-center text-slate-500 dark:text-slate-400"></p>
-      <div class="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"><span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>Cuenta en la nube (opcional)<span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span></div>
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" id="nube-btn-google" class="${BTN_SEC}">${GOOGLE_SVG}<span>Google</span></button>
-        <button type="button" id="nube-btn-email" class="${BTN_SEC}"><i data-lucide="mail" class="w-4 h-4 text-emerald-500"></i><span>Email</span></button>
-      </div>`;
-    const enviarBtn = form.querySelector('button[type=submit]');
-    enviarBtn.parentNode.insertBefore(extra, enviarBtn.nextSibling);
-    // Enlaces de la fila de abajo: "Cambiar PIN" (sin cuenta) u "Olvidé mi PIN" (cuenta)
-    const filaCambiar = $('tab-pin-config') ? $('tab-pin-config').parentElement : null;
-    if (filaCambiar) {
-      filaCambiar.classList.add('flex', 'items-center', 'justify-center', 'gap-4');
-      const olv = document.createElement('button');
-      $('tab-pin-config').textContent = 'Configurar perfil o PIN';
-      $('tab-pin-config').onclick = configurarElegido;
-      olv.type = 'button'; olv.id = 'nube-btn-olvido-pin';
-      olv.className = 'hidden text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 cursor-pointer';
-      olv.textContent = 'Olvidé mi PIN';
-      filaCambiar.appendChild(olv);
-    }
-
-    sel.addEventListener('change', alElegirPerfil);
-    $('nube-btn-google').onclick = ingresarGoogle;
-    $('nube-btn-email').onclick = () => mostrarVista('email');
-    $('nube-btn-volver-email').onclick = () => mostrarVista('inicio');
-    $('nube-form-email').onsubmit = (e) => { e.preventDefault(); ingresarEmail(false); };
-    $('nube-btn-crear').onclick = () => ingresarEmail(true);
-    $('nube-btn-olvido').onclick = olvideContrasena;
-    $('nube-btn-bio').onclick = desbloquearConBio;
-    $('nube-btn-olvido-pin').onclick = async () => {
-      const c = cuenta(desbloqueoUid); if (!c) return;
-      delete c.pin; guardarCuenta(c);
-      if (A) { try { await A.salir(); } catch (e) {} }
-      toast('Ingresá con tu cuenta para elegir un PIN nuevo.', 'info');
-      pedirIngreso(c);
-    };
-    // Mantener el perfil elegido (también los perfiles sin cuenta)
-    form.addEventListener('submit', () => { try { localStorage.setItem(ULTIMO_PERFIL_KEY, sel.value); } catch (e) {} }, true);
-  }
-
-  function pintarPerfiles() {
-    const sel = $('login-operator-select');
-    if (!sel || !$('perfil-boton')) return;
-    const l = cuentas();
-    let html = '';
-    if (l.length) html += '<optgroup label="Mi cuenta en la nube">' + l.map((c) => `<option value="nube:${escH(c.uid)}">${escH(nombreDe(c))}</option>`).join('') + '</optgroup><optgroup label="Sin cuenta (este dispositivo)">';
-    html += personas().map((p) => `<option value="persona:${escH(p.id)}">${escH(p.nombre)}</option>`).join('');
-    if (l.length) html += '</optgroup>';
-    const antes = sel.value;
-    sel.innerHTML = html;
-    let ult = null; try { ult = localStorage.getItem(ULTIMO_PERFIL_KEY); } catch (e) {}
-    ult = { 'Master Grower': 'persona:master', 'Operador Sala': 'persona:operador', 'Auditor Stock': 'persona:stock' }[ult] || ult;
-    const quiero = desbloqueoUid ? 'nube:' + desbloqueoUid : (ult || antes);
-    if (Array.from(sel.options).some((o) => o.value === quiero)) sel.value = quiero;
-    alElegirPerfil();
-  }
-
-  function alElegirPerfil() {
-    const sel = $('login-operator-select'); if (!sel) return;
-    const v = sel.value || '';
-    const c = v.startsWith('nube:') ? cuenta(v.slice(5)) : null;
-    desbloqueoUid = c ? c.uid : null;
-    $('nube-btn-bio').classList.toggle('hidden', !(c && c.bio));
-    $('nube-btn-olvido-pin').classList.toggle('hidden', !c);
-    $('tab-pin-config').classList.toggle('hidden', !!c);
-    const x = elegido();
-    if (x) $('perfil-boton').innerHTML = `${avatar(x.x, 'w-9 h-9')}<span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-900 dark:text-white truncate">${escH(nombreDe(x.x))}</span><span class="block text-xs text-slate-500 dark:text-slate-400 truncate">${escH(c ? 'En la nube' : (x.x.rol && x.x.rol !== x.x.nombre ? x.x.rol : 'Solo en este dispositivo'))}</span></span><i data-lucide="chevrons-up-down" class="w-4 h-4 text-slate-400 shrink-0"></i>`;
+  // Arma la tarjeta; `enviar` es lo que hace el botón principal
+  function tarjeta(titulo, sub, cuerpo, enviar) {
+    const caja = $('login-card'); if (!caja) return null;
+    caja.innerHTML = `<div class="lg-id"><img src="icons/logo-mark.png" alt="" /><h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div><form id="lg-form" novalidate>${cuerpo}</form>`;
+    const f = $('lg-form');
+    f.onsubmit = (e) => { e.preventDefault(); if (enviar) ocupado($('lg-go'), enviar); };
+    caja.querySelectorAll('[data-ojo]').forEach((b) => { b.onclick = () => { const i = $(b.dataset.ojo); const ver = i.type === 'password'; i.type = ver ? 'text' : 'password'; b.classList.toggle('on', ver); i.focus(); }; });
+    caja.querySelectorAll('[data-vista]').forEach((b) => { b.onclick = () => { L.msg = ''; mostrarVista(b.dataset.vista); }; });
+    if ($('lg-google')) $('lg-google').onclick = ingresarGoogle;
+    if (L.msg) mostrarMsg(L.msg, L.err);
     iconos();
-    mostrarMsg('');
-    if (c && authResuelto && (!usuarioFB || usuarioFB.uid !== c.uid)) mostrarMsg(c.proveedor === 'google' ? 'Esta cuenta pide ingresar de nuevo: tocá «Google».' : 'Esta cuenta pide ingresar de nuevo: tocá «Email».');
-    else if (c && !c.pin) mostrarMsg('Ingresá con tu cuenta para elegir tu PIN.');
+    return caja;
   }
-
-  function mostrarVista(v) {
-    inyectarLogin();
-    const panel = $('auth-nube'); if (!panel) return;
-    if ($('form-pin-config')) $('form-pin-config').classList.add('hidden');
-    if (v === 'email') {
-      panel.classList.remove('hidden');
-      $('form-pin-login').classList.add('hidden');
-      const c = cuenta(desbloqueoUid);
-      if (c && c.email && !$('nube-email').value) $('nube-email').value = c.email;
-      ($('nube-email').value ? $('nube-pass') : $('nube-email')).focus();
-    } else {
-      panel.classList.add('hidden');
-      $('form-pin-login').classList.remove('hidden');
-      pintarPerfiles();
-    }
-    iconos();
+  async function ocupado(b, fn) {
+    if (b && b.disabled) return;
+    if (b) b.disabled = true;
+    try { await fn(); } catch (e) { console.warn('Ingreso', e); mostrarMsg('No se pudo. Probá de nuevo.', true); }
+    finally { if (b && b.isConnected) b.disabled = false; }
   }
-  function pintarLogin() { if ($('auth-nube') && $('auth-nube').classList.contains('hidden')) pintarPerfiles(); }
-
-  function pedirIngreso(c) {
-    desbloqueoUid = c.uid;
-    if (c.proveedor === 'google') { mostrarVista('inicio'); mostrarMsg(`Tocá «Google» y elegí ${c.email}.`); return; }
-    $('nube-email').value = c.email || '';
-    mostrarVista('email');
-    mostrarMsg('Ingresá tu contraseña para abrir tu cuenta en este dispositivo.');
-  }
-
   function mostrarMsg(t, error) {
-    ['nube-msg', 'nube-msg-pin'].forEach((id) => {
-      const m = $(id); if (!m) return;
-      m.textContent = t || '';
-      m.classList.toggle('hidden', !t);
-      m.classList.toggle('text-rose-500', !!error);
+    L.msg = t || ''; L.err = !!error;
+    const m = $('lg-er'); if (!m) return;
+    m.textContent = L.msg; m.classList.toggle('mal', L.err);
+  }
+
+  const quienes = () => cuentas().map((c) => ({ v: 'nube:' + c.uid, tipo: 'cuenta', id: c.uid, x: c })).concat(personas().map((p) => ({ v: 'persona:' + p.id, tipo: 'persona', id: p.id, x: p })));
+  function elegido() {
+    const Q = quienes();
+    return Q.find((q) => q.v === L.sel) || null;
+  }
+  function seleccionInicial() {
+    const Q = quienes();
+    if (Q.some((q) => q.v === L.sel)) return;
+    let u = null; try { u = localStorage.getItem(ULTIMO_PERFIL_KEY); } catch (e) {}
+    u = { 'Master Grower': 'persona:master', 'Operador Sala': 'persona:operador', 'Auditor Stock': 'persona:stock' }[u] || u;
+    L.sel = Q.some((q) => q.v === u) ? u : Q[0].v;
+  }
+  function elegirPerfil(v) { L.sel = v; L.modo = ''; L.tocado = false; try { localStorage.setItem(ULTIMO_PERFIL_KEY, v); } catch (e) {} }
+
+  function vistaIngresar() {
+    seleccionInicial();
+    const Q = quienes(), s = elegido();
+    const falta = authResuelto && !conSesion(s);          // la cuenta tiene que volver a entrar con correo o Google
+    if (!L.modo) L.modo = s.tipo === 'persona' ? 'pin' : (falta || !s.x.pin || s.x.pref === 'mail' ? 'mail' : 'pin');
+    const bio = L.bio && s.x.bio && !falta;
+    tarjeta('Ingresar', 'Hashishi Grow Labs', `
+      <button type="button" class="lg-g" id="lg-google">${GOOGLE_SVG}<span>Continuar con Google</span></button>
+      <div class="lg-or">o de otra forma</div>
+      ${Q.length > 1 ? `<div class="lg-quick"><b>¿Quién sos?</b><div class="lg-qs">${Q.map((q) => `<button type="button" data-quien="${escH(q.v)}" class="${q.v === L.sel ? 'pri' : ''}" aria-pressed="${q.v === L.sel}"><span>${escH(nombreDe(q.x))}</span><small>${q.tipo === 'cuenta' ? 'En la nube' : 'Sin cuenta'}</small></button>`).join('')}</div></div>` : ''}
+      ${bio ? '<button type="button" class="lg-go lg-huella" id="lg-bio"><i data-lucide="fingerprint"></i><span>Entrar con huella o rostro</span></button>' : ''}
+      <div class="lg-seg" role="tablist"><button type="button" role="tab" data-modo="mail" aria-selected="${L.modo === 'mail'}">Correo y clave</button><button type="button" role="tab" data-modo="pin" aria-selected="${L.modo === 'pin'}">PIN</button></div>
+      ${L.modo === 'mail' ? `${lgCorreo(s.x.email)}<div class="lg-c"><label for="lg-clave">Clave</label>${lgClave('lg-clave', 'current-password')}</div>`
+        : `<div class="lg-c"><label for="lg-pin">PIN de ${escH(s.x.nombre || nombreDe(s.x))}</label>${lgClave('lg-pin', 'off', PIN_A)}</div>`}
+      <div class="lg-aux">${L.modo === 'mail' ? '<button type="button" class="lg-link" data-vista="crear">Crear cuenta</button>' : (s.tipo === 'persona' ? '<button type="button" class="lg-link" id="lg-perfil">Configurar perfil</button>' : '<span></span>')}
+        <button type="button" class="lg-link" data-vista="olvide">${L.modo === 'mail' ? '¿Olvidaste tu clave?' : '¿Olvidaste tu PIN?'}</button></div>
+      ${lgBoton('Ingresar')}
+      ${L.modo === 'pin' ? '<button type="button" class="lg-link lg-back" id="lg-sumar">Agregar persona</button>' : ''}`, () => (L.modo === 'mail' ? entrarConCorreo() : entrarConPin()));
+    const c = $('login-card'); if (!c) return;
+    c.querySelectorAll('[data-quien]').forEach((b) => { b.onclick = () => {
+      elegirPerfil(b.dataset.quien); mostrarMsg(''); vistaIngresar();
+      const n = elegido();
+      if (L.bio && n.x.bio && n.x.pref === 'bio' && conSesion(n)) entrarConBio(); else enfocar();
+    }; });
+    c.querySelectorAll('[data-modo]').forEach((b) => { b.onclick = () => { L.modo = b.dataset.modo; L.tocado = true; mostrarMsg(''); vistaIngresar(); enfocar(); }; });
+    if ($('lg-bio')) $('lg-bio').onclick = entrarConBio;
+    if ($('lg-perfil')) $('lg-perfil').onclick = () => editarPersona(elegido().id);
+    if ($('lg-sumar')) $('lg-sumar').onclick = () => editarPersona(null);
+    if (!L.msg && falta) mostrarMsg(s.x.proveedor === 'google' ? `Tocá «Continuar con Google» y elegí ${s.x.email}.` : 'Ingresá tu clave para abrir tu cuenta en este dispositivo.');
+    const pri = c.querySelector('.lg-qs .pri'); if (pri) pri.parentElement.scrollLeft = Math.max(0, pri.offsetLeft - 20);
+  }
+  function enfocar() { const i = $('lg-pin') || ($('lg-mail') && !$('lg-mail').value ? $('lg-mail') : $('lg-clave')); if (i) i.focus(); }
+
+  async function entrarConPin() {
+    const s = elegido(), pin = $('lg-pin').value.trim();
+    if (!pin) { mostrarMsg('Escribí tu PIN.', true); return; }
+    let b = {}; try { b = JSON.parse(localStorage.getItem(BLOQUEO_KEY) || '{}') || {}; } catch (e) {}
+    if (b.hasta > Date.now()) { mostrarMsg(`Demasiados intentos. Esperá ${Math.ceil((b.hasta - Date.now()) / 1000)} segundos.`, true); return; }
+    if (s.tipo === 'cuenta') {
+      await esperarAuth();
+      if (!conSesion(s)) { L.modo = 'mail'; mostrarMsg(''); vistaIngresar(); return; }
+      if (!s.x.pin) { mostrarMsg('Todavía no tenés PIN. Entrá con tu correo o Google y crealo en «Mi cuenta».', true); return; }
+    }
+    const ok = s.tipo === 'cuenta' ? (await sha256(s.id + ':' + pin)) === s.x.pin : await pinPersonaOk(s.x, pin);
+    if (ok) { localStorage.removeItem(BLOQUEO_KEY); entrarComo(s); return; }
+    $('lg-pin').value = '';
+    b = { n: (b.n || 0) + 1 };
+    auditar('Intento de ingreso fallido', nombreDe(s.x));
+    if (b.n >= MAX_INTENTOS_PIN) { b = { n: 0, hasta: Date.now() + 120000 }; mostrarMsg('5 intentos fallidos. Esperá 2 minutos.', true); }
+    else mostrarMsg(`PIN incorrecto. Te quedan ${MAX_INTENTOS_PIN - b.n} ${MAX_INTENTOS_PIN - b.n === 1 ? 'intento' : 'intentos'}.`, true);
+    localStorage.setItem(BLOQUEO_KEY, JSON.stringify(b));
+  }
+  async function entrarConBio() {
+    const s = elegido(), b = $('lg-bio');
+    if (!s || !s.x.bio) return;
+    await ocupado(b, async () => {
+      mostrarMsg('');
+      if (s.tipo === 'cuenta') { await esperarAuth(); if (!conSesion(s)) { L.modo = 'mail'; vistaIngresar(); return; } }
+      try { await verificarBio(s); } catch (e) { mostrarMsg(errorBio(e), true); return; }
+      entrarComo(s);
     });
   }
+  function entrarComo(s) { mostrarMsg(''); L.modo = ''; L.quien = null; if (s.tipo === 'cuenta') entrar(s.id); else entrarPersona(s.x); }
 
   // Google: la ventana se abre directo desde el toque (si no, el navegador la bloquea)
   function ingresarGoogle() {
     if (!A) {
       mostrarMsg('Conectando con la nube…');
-      cargarFirebase().then((a) => mostrarMsg(a ? 'Listo: tocá «Google» otra vez.' : 'No hay conexión con la nube. Probá con internet.', !a));
+      cargarFirebase().then((a) => mostrarMsg(a ? 'Listo: tocá «Continuar con Google» otra vez.' : 'No hay conexión con la nube. Probá con internet.', !a));
       return;
     }
     sessionStorage.setItem(INTENTO_KEY, '1');
@@ -791,30 +735,119 @@
     A.google().then(trasIngreso)
       .catch((e) => { sessionStorage.removeItem(INTENTO_KEY); mostrarMsg(mensajeAuth(e), !['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e && e.code)); });
   }
-
-  async function ingresarEmail(crear) {
-    const em = $('nube-email').value.trim(), pw = $('nube-pass').value;
-    if (!/^\S+@\S+\.\S+$/.test(em)) { mostrarMsg('Escribí un email válido.', true); return; }
-    if (pw.length < 6) { mostrarMsg('La contraseña debe tener al menos 6 caracteres.', true); return; }
-    mostrarMsg(crear ? 'Creando tu cuenta…' : 'Ingresando…');
+  async function conCorreo(em, pw, crear) {
     const a = await cargarFirebase();
     if (!a) { mostrarMsg('No hay conexión con la nube. Probá de nuevo con internet.', true); return; }
     sessionStorage.setItem(INTENTO_KEY, '1');
-    try {
-      const res = crear ? await a.crear(em, pw) : await a.email(em, pw);
-      if (crear) toast('Te mandamos un correo para confirmar tu email.', 'info');
-      $('nube-pass').value = '';
-      trasIngreso(res);
-    } catch (e) { sessionStorage.removeItem(INTENTO_KEY); mostrarMsg(mensajeAuth(e), true); }
+    try { trasIngreso(crear ? await a.crear(em, pw) : await a.email(em, pw)); }
+    catch (e) { sessionStorage.removeItem(INTENTO_KEY); L.nueva = null; mostrarMsg(mensajeAuth(e), true); }
+  }
+  async function entrarConCorreo() {
+    const em = $('lg-mail').value.trim(), pw = $('lg-clave').value;
+    if (!correoOk(em) || !pw) { mostrarMsg('Completá tu correo y tu clave.', true); return; }
+    mostrarMsg('Ingresando…');
+    await conCorreo(em, pw, false);
   }
 
-  async function olvideContrasena() {
-    const em = $('nube-email').value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(em)) { mostrarMsg('Escribí tu email y tocá de nuevo «¿Olvidaste la contraseña?».', true); $('nube-email').focus(); return; }
-    const a = await cargarFirebase();
-    if (!a) { mostrarMsg('No hay conexión con la nube.', true); return; }
-    try { await a.restablecer(em); mostrarMsg('Te mandamos un correo para elegir una contraseña nueva.'); }
-    catch (e) { mostrarMsg(mensajeAuth(e), true); }
+  function leerFicha() {
+    const d = { nombre: $('lg-nom').value.trim(), apellido: $('lg-ape').value.trim(), celular: $('lg-cel').value.trim() };
+    if (d.nombre.length < 2 || d.apellido.length < 2) { mostrarMsg('Completá tu nombre y tu apellido.', true); return null; }
+    if (d.celular && d.celular.replace(/\D/g, '').length < 8) { mostrarMsg('Revisá el celular.', true); return null; }
+    return d;
+  }
+  const camposFicha = (x) => `<div class="lg-dos">${lgCampo('lg-nom', 'Nombre', 'text', 'given-name', x.nombre)}${lgCampo('lg-ape', 'Apellido', 'text', 'family-name', x.apellido)}</div>`;
+  const campoCel = (x) => lgCampo('lg-cel', 'Celular (opcional)', 'tel', 'tel', x.celular, 'maxlength="30" inputmode="tel"');
+  function vistaCrear() {
+    tarjeta('Creá tu cuenta', 'Entrás con correo y clave, PIN, huella o rostro.', `
+      <button type="button" class="lg-g" id="lg-google">${GOOGLE_SVG}<span>Continuar con Google</span></button><div class="lg-or">o con tu correo</div>
+      ${camposFicha({})}${lgCorreo('')}${campoCel({})}<div class="lg-c"><label for="lg-clave">Elegí tu clave (8 caracteres o más)</label>${lgClave('lg-clave', 'new-password')}</div>
+      ${lgBoton('Crear mi cuenta')}${lgVolver}`, async () => {
+      const d = leerFicha(); if (!d) return;
+      const em = $('lg-mail').value.trim(), pw = $('lg-clave').value;
+      if (!correoOk(em)) { mostrarMsg('Revisá el correo.', true); return; }
+      if (pw.length < 8) { mostrarMsg('La clave tiene que tener 8 caracteres o más.', true); return; }
+      L.nueva = d; mostrarMsg('Creando tu cuenta…');
+      await conCorreo(em, pw, true);
+    });
+  }
+  function vistaOlvide() {
+    const s = elegido(), dePin = L.modo === 'pin';
+    if (dePin && s.tipo === 'persona') {
+      tarjeta('Recuperar el acceso', '', `<div class="lg-help"><p>El PIN de un perfil sin cuenta no se puede recuperar por correo.</p><p>${s.x.pin ? 'Si en este dispositivo entra otra persona, puede abrir la app con su PIN: los datos son los mismos.' : 'Si nunca lo cambiaste, es el PIN que te pasaron con la app.'}</p></div>${lgVolver}`);
+      return;
+    }
+    tarjeta('Recuperar el acceso', '', dePin
+      ? `<div class="lg-help"><p>Entrá con ${s.x.proveedor === 'google' ? 'Google' : 'tu correo y tu clave'} y elegí un PIN nuevo. No perdés nada.</p></div>${lgBoton('Elegir un PIN nuevo')}${lgVolver}`
+      : `<div class="lg-help"><p>Te mandamos un correo para elegir una clave nueva. Si entrás con Google, no hace falta: tocá «Continuar con Google».</p></div>${lgCorreo(s.x.email)}${lgBoton('Enviarme el correo')}${lgVolver}`, async () => {
+      if (dePin) {
+        delete s.x.pin; if (s.x.pref === 'pin') delete s.x.pref; guardarCuenta(s.x);
+        if (A) { try { await A.salir(); } catch (e) {} }
+        L.modo = 'mail'; mostrarMsg(''); mostrarVista('ingresar'); return;
+      }
+      const em = $('lg-mail').value.trim();
+      if (!correoOk(em)) { mostrarMsg('Revisá el correo.', true); return; }
+      const a = await cargarFirebase();
+      if (!a) { mostrarMsg('No hay conexión con la nube.', true); return; }
+      try { await a.restablecer(em); mostrarMsg('Listo. Revisá tu correo, también en spam.'); } catch (e) { mostrarMsg(mensajeAuth(e), true); }
+    });
+  }
+
+  // Primera vez en este dispositivo: ficha (si falta) y después cómo entrar
+  function vistaFicha() {
+    const s = L.quien;
+    tarjeta('Completá tu ficha', escH(s.x.email || ''), `${camposFicha(s.x)}${campoCel(s.x)}${lgBoton('Seguir')}<button type="button" class="lg-link lg-back" id="lg-cancelar">Cancelar</button>`, async () => {
+      const d = leerFicha(); if (!d) return;
+      guardarFichaDe(s, d); mostrarMsg(''); await vistaComo();
+    });
+    $('lg-cancelar').onclick = async () => { L.quien = null; if (A) { try { await A.salir(); } catch (e) {} } mostrarVista('ingresar'); };
+  }
+  function guardarFichaDe(s, d) {
+    Object.assign(s.x, d); guardarCuenta(s.x);
+    if (A) A.guardarFicha(s.id, { nombre: s.x.nombre, apellido: s.x.apellido || '', celular: s.x.celular || '', email: s.x.email || '' }).catch(() => {});
+  }
+  async function vistaComo() {
+    const s = L.quien; L.vista = 'como';
+    L.bio = await bioDisponible();
+    const op = (k, ic, t, d) => `<button type="button" class="lg-op" data-como="${k}"><i data-lucide="${ic}"></i><span><b>${t}</b><small>${d}</small></span></button>`;
+    tarjeta('¿Cómo querés entrar?', 'Elegí para este dispositivo. Lo cambiás cuando quieras en «Mi cuenta».', `<div class="lg-ops">
+      ${L.bio ? op('bio', 'fingerprint', 'Huella o rostro', 'Con el lector de este dispositivo') : ''}
+      ${op('pin', 'grip', 'PIN', 'De 4 a 6 números, el más rápido')}
+      ${op('mail', 'mail', s.x.proveedor === 'google' ? 'Google' : 'Correo y clave', 'El de siempre')}</div><div class="lg-er" id="lg-er" role="alert"></div>`);
+    $('login-card').querySelectorAll('[data-como]').forEach((b) => { b.onclick = () => ocupado(b, async () => {
+      const k = b.dataset.como;
+      if (k === 'pin') { vistaPin(); return; }
+      if (k === 'bio') { try { await registrarBio(s); } catch (e) { mostrarMsg(errorBio(e), true); return; } } else { s.x.pref = 'mail'; guardarCuenta(s.x); }
+      entrarComo(s);
+    }); });
+  }
+  function vistaPin() {
+    const s = L.quien; L.vista = 'pin';
+    tarjeta('Elegí tu PIN', 'De 4 a 6 números. Es distinto de la clave de tu cuenta.', `<div class="lg-dos"><div class="lg-c"><label for="lg-p1">PIN</label>${lgClave('lg-p1', 'off', PIN_A)}</div><div class="lg-c"><label for="lg-p2">Repetilo</label>${lgClave('lg-p2', 'off', PIN_A)}</div></div>${lgBoton('Guardar y entrar')}<button type="button" class="lg-link lg-back" id="lg-otra">← Elegir otra forma</button>`, async () => {
+      const p = $('lg-p1').value.trim();
+      if (!/^\d{4,6}$/.test(p)) { mostrarMsg('El PIN son 4 a 6 números.', true); return; }
+      if (p !== $('lg-p2').value.trim()) { mostrarMsg('Los dos PIN no coinciden.', true); return; }
+      s.x.pin = await sha256(s.id + ':' + p); s.x.pref = 'pin'; guardarCuenta(s.x);
+      entrarComo(s);
+    });
+    $('lg-otra').onclick = () => { mostrarMsg(''); vistaComo(); };
+    $('lg-p1').focus();
+  }
+
+  function mostrarVista(v) {
+    if (v === 'inicio') { v = 'ingresar'; L.modo = ''; L.tocado = false; L.quien = null; }
+    L.vista = v; if (v !== 'ingresar') L.msg = '';
+    ({ crear: vistaCrear, olvide: vistaOlvide, ficha: vistaFicha, como: vistaComo }[v] || vistaIngresar)();
+    bioDisponible().then((ok) => { if (ok !== L.bio) { L.bio = ok; if (L.vista === 'ingresar') pintarLogin(); } });
+  }
+  // Repinta sin pisar lo que se esté escribiendo
+  function pintarLogin() {
+    if (L.vista !== 'ingresar' || $('auth-screen').classList.contains('hidden')) return;
+    const act = document.activeElement, esc = act && /^lg-(pin|mail|clave)$/.test(act.id) && act.value;
+    if (esc || ($('lg-clave') && $('lg-clave').value) || ($('lg-pin') && $('lg-pin').value)) return;
+    const foco = act && act.id;
+    if (!L.tocado) L.modo = '';
+    vistaIngresar();
+    if (foco && /^lg-/.test(foco) && $(foco)) $(foco).focus();
   }
 
   // ==================== Ventanas: ficha, cuenta, confirmar ====================
@@ -834,50 +867,6 @@
   const cerrar = (id) => { const m = $(id); if (m) m.classList.add('hidden'); };
   const INPUT_M = 'w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500';
   const LABEL = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1';
-
-  async function abrirFicha(c, fichaCompleta) {
-    const bio = await bioDisponible();
-    const m = modal('modal-nube-ficha', `
-      <div class="flex items-center gap-3 mb-4"><img src="icons/logo-mark.png" alt="" class="w-9 h-9" />
-        <div><p class="text-base font-bold text-white">${fichaCompleta ? 'Elegí tu PIN para este dispositivo' : 'Completá tu ficha'}</p><p class="text-xs text-slate-400 truncate">${escH(c.email || '')}</p></div></div>
-      <form id="nube-ficha-form" class="space-y-3">
-        <div class="${fichaCompleta ? 'hidden' : ''} space-y-3">
-          <div class="grid grid-cols-2 gap-2">
-            <div class="min-w-0"><label class="${LABEL}">Nombre</label><input id="nf-nombre" class="${INPUT_M}" value="${escH(c.nombre || '')}" autocomplete="given-name" ${fichaCompleta ? '' : 'required'} /></div>
-            <div class="min-w-0"><label class="${LABEL}">Apellido</label><input id="nf-apellido" class="${INPUT_M}" value="${escH(c.apellido || '')}" autocomplete="family-name" /></div>
-          </div>
-          <div><label class="${LABEL}">Celular</label><input id="nf-celular" type="tel" inputmode="tel" class="${INPUT_M}" value="${escH(c.celular || '')}" placeholder="Ej: 387 555 1234" autocomplete="tel" /></div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="min-w-0"><label class="${LABEL}">PIN (4 a 6 números)</label><input id="nf-pin" type="password" inputmode="numeric" maxlength="6" class="${INPUT_M} font-mono text-center tracking-[0.3em]" required autocomplete="new-password" /></div>
-          <div class="min-w-0"><label class="${LABEL}">Repetir PIN</label><input id="nf-pin2" type="password" inputmode="numeric" maxlength="6" class="${INPUT_M} font-mono text-center tracking-[0.3em]" required autocomplete="new-password" /></div>
-        </div>
-        <p class="text-[11px] text-slate-500 -mt-1">El PIN abre la app rápido en este dispositivo. Es distinto de la contraseña de tu cuenta.</p>
-        ${bio ? `<label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer"><input id="nf-bio" type="checkbox" checked class="w-4 h-4 accent-emerald-500" /> Abrir con huella o rostro</label>` : ''}
-        <div class="flex gap-2 pt-1">
-          <button type="button" id="nf-cancelar" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold cursor-pointer">Cancelar</button>
-          <button type="submit" class="flex-[2] py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">Guardar y entrar</button>
-        </div>
-      </form>`);
-    $('nf-cancelar').onclick = async () => { cerrar('modal-nube-ficha'); if (A) { try { await A.salir(); } catch (e) {} } mostrarVista('inicio'); };
-    m.querySelector('form').onsubmit = async (e) => {
-      e.preventDefault();
-      const pin = $('nf-pin').value.trim(), pin2 = $('nf-pin2').value.trim();
-      if (!/^\d{4,6}$/.test(pin)) { toast('El PIN debe tener entre 4 y 6 números', 'warning'); return; }
-      if (pin !== pin2) { toast('Los dos PIN no coinciden', 'warning'); return; }
-      if (!fichaCompleta) {
-        c.nombre = $('nf-nombre').value.trim(); c.apellido = $('nf-apellido').value.trim(); c.celular = $('nf-celular').value.trim();
-        if (!c.nombre) { toast('Escribí tu nombre', 'warning'); return; }
-      }
-      c.pin = await sha256(c.uid + ':' + pin); c.intentos = 0;
-      guardarCuenta(c);
-      if (A && !fichaCompleta) A.guardarFicha(c.uid, { nombre: c.nombre, apellido: c.apellido || '', celular: c.celular || '', email: c.email || '' }).catch(() => {});
-      if ($('nf-bio') && $('nf-bio').checked && !c.bio) { try { await registrarBio(c); } catch (err) { toast('No se activó la huella o el rostro (podés hacerlo después en «Mi cuenta»).', 'info'); } }
-      cerrar('modal-nube-ficha');
-      entrar(c.uid);
-    };
-    setTimeout(() => { const f = fichaCompleta ? $('nf-pin') : $('nf-nombre'); if (f && !f.form.contains(document.activeElement)) f.focus(); }, 60);
-  }
 
   function confirmar(o) {
     modal('modal-nube-confirmar', `
@@ -915,25 +904,16 @@
   // Mientras una persona no elija su PIN, vale el PIN que ya tenía el dispositivo
   async function pinPersonaOk(p, pin) { return p.pin ? (await hashPersona(p.id, pin)) === p.pin : pin === getStoredPin(); }
 
-  function elegido() {
-    const v = ($('login-operator-select') || {}).value || '';
-    if (v.startsWith('nube:')) { const c = cuenta(v.slice(5)); return c ? { tipo: 'cuenta', id: c.uid, x: c } : null; }
-    const p = persona(v.replace('persona:', ''));
-    return p ? { tipo: 'persona', id: p.id, x: p } : null;
-  }
   function avatar(x, cls) {
     if (x.foto) return `<img src="${escH(x.foto)}" alt="" referrerpolicy="no-referrer" class="${cls} rounded-full object-cover shrink-0" />`;
     return `<span class="${cls} rounded-full text-xs font-bold flex items-center justify-center shrink-0" style="background:${escH(x.color || COLORES[0])};color:#fff">${escH(iniciales(x))}</span>`;
   }
 
-  async function entrarPersona(pin) {
-    const s = elegido();
-    if (!s || s.tipo !== 'persona') return;
-    $('pin-input').value = '';
-    if (!(await pinPersonaOk(s.x, pin))) { toast('PIN incorrecto', 'warning'); auditar('Intento de ingreso fallido', s.x.nombre); return; }
-    activeOperator = s.x.nombre;
+  function entrarPersona(p) {
+    activeOperator = p.nombre;
     sessionStorage.setItem(SESSION_STORAGE_KEY, activeOperator);
-    sessionStorage.setItem(SESSION_PERSONA_KEY, s.id);
+    sessionStorage.setItem(SESSION_PERSONA_KEY, p.id);
+    try { localStorage.setItem(ULTIMO_PERFIL_KEY, 'persona:' + p.id); } catch (e) {}
     $('auth-screen').classList.add('hidden');
     $('main-app-shell').classList.remove('hidden');
     $('sidebar-operator-badge').textContent = activeOperator;
@@ -942,45 +922,7 @@
     auditar('Ingreso al sistema', activeOperator);
   }
 
-  const filaPerfil = (tipo, id, x, detalle, marcado) => `
-    <div class="flex items-stretch gap-1.5">
-      <button type="button" data-elegir="${tipo}:${escH(id)}" class="flex-1 min-w-0 flex items-center gap-3 p-2.5 rounded-xl border text-left cursor-pointer ${marcado ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-800 bg-slate-950 hover:border-slate-700'}">
-        ${avatar(x, 'w-10 h-10')}
-        <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-100 truncate">${escH(nombreDe(x))}</span><span class="block text-xs text-slate-400 truncate">${escH(detalle)}</span></span>
-        ${marcado ? '<i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>' : ''}
-      </button>
-      <button type="button" data-editar="${tipo}:${escH(id)}" class="w-11 shrink-0 rounded-xl border border-slate-800 bg-slate-950 hover:border-slate-700 flex items-center justify-center text-slate-300 cursor-pointer" aria-label="Configurar a ${escH(nombreDe(x))}"><i data-lucide="settings-2" class="w-4 h-4"></i></button>
-    </div>`;
   const CAB = (t, id) => `<div class="flex items-center justify-between gap-3 mb-4"><p class="text-base font-bold text-white min-w-0">${escH(t)}</p><button type="button" id="${id}" class="p-2 rounded-lg bg-slate-800 text-slate-400 cursor-pointer shrink-0" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>`;
-  const TITULO = 'text-xs font-semibold text-slate-400 mb-1.5';
-
-  function abrirPerfiles() {
-    const s = elegido(), l = cuentas();
-    const m = modal('modal-perfiles', `${CAB('¿Quién entra?', 'npf-x')}
-      ${l.length ? `<p class="${TITULO}">Con cuenta, en la nube</p><div class="space-y-1.5 mb-4">${l.map((c) => filaPerfil('nube', c.uid, c, c.rol || c.email || '', s && s.id === c.uid)).join('')}</div>` : ''}
-      <p class="${TITULO}">Sin cuenta, solo en este dispositivo</p>
-      <div class="space-y-1.5">${personas().map((p) => filaPerfil('persona', p.id, p, p.rol || '', s && s.id === p.id)).join('')}</div>
-      <button type="button" id="npf-nueva" class="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-slate-700 text-sm font-semibold text-emerald-400 cursor-pointer"><i data-lucide="user-plus" class="w-4 h-4"></i> Agregar persona</button>`);
-    $('npf-x').onclick = () => cerrar('modal-perfiles');
-    $('npf-nueva').onclick = () => { cerrar('modal-perfiles'); editarPersona(null); };
-    m.querySelectorAll('[data-elegir]').forEach((b) => { b.onclick = () => { elegirPerfil(b.dataset.elegir); cerrar('modal-perfiles'); }; });
-    m.querySelectorAll('[data-editar]').forEach((b) => { b.onclick = () => {
-      const v = b.dataset.editar; elegirPerfil(v); cerrar('modal-perfiles'); configurarElegido();
-    }; });
-  }
-  function elegirPerfil(v) {
-    const sel = $('login-operator-select');
-    sel.value = v;
-    try { localStorage.setItem(ULTIMO_PERFIL_KEY, v); } catch (e) {}
-    $('pin-input').value = '';
-    alElegirPerfil();
-  }
-  function configurarElegido() {
-    const s = elegido(); if (!s) return;
-    if (s.tipo === 'persona') { editarPersona(s.id); return; }
-    toast('Entrá con tu PIN: tu ficha está en «Mi cuenta y nube».', 'info');
-  }
-
   const campoColor = (actual) => `<div><p class="${LABEL}">Color</p><div class="flex gap-2.5">${COLORES.map((c) => `<label class="cursor-pointer"><input type="radio" name="np-color" value="${c}" class="peer sr-only" ${c === actual ? 'checked' : ''} /><span class="block w-8 h-8 rounded-full ring-offset-2 ring-offset-slate-900 peer-checked:ring-2 peer-checked:ring-emerald-400 peer-focus-visible:ring-2" style="background:${c}"></span></label>`).join('')}</div></div>`;
   const campoRol = (id, actual) => `<div><label for="${id}" class="${LABEL}">Rol</label><select id="${id}" class="${INPUT_M}">${(ROLES.includes(actual) || !actual ? ROLES : [actual].concat(ROLES)).map((r) => `<option ${r === actual ? 'selected' : ''}>${escH(r)}</option>`).join('')}</select></div>`;
   const campoPin = (id, txt, req) => `<div class="min-w-0"><label for="${id}" class="${LABEL}">${txt}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="${INPUT_M} font-mono text-center tracking-[0.3em]" ${req ? 'required' : ''} /></div>`;
@@ -1029,7 +971,7 @@
       toast(p ? 'Perfil guardado' : `${nombre} ya puede entrar con su PIN`, 'success');
       if (dentro) {
         if (sessionStorage.getItem(SESSION_PERSONA_KEY) === nid) { activeOperator = nombre; sessionStorage.setItem(SESSION_STORAGE_KEY, nombre); $('sidebar-operator-badge').textContent = nombre; }
-      } else { pintarPerfiles(); elegirPerfil('persona:' + nid); }
+      } else { elegirPerfil('persona:' + nid); mostrarMsg(''); vistaIngresar(); }
     };
     if ($('np-borrar')) $('np-borrar').onclick = async () => {
       if (pidePin && !(await autorizado())) { toast('Para quitarla, escribí su PIN actual', 'warning'); $('np-actual').focus(); return; }
@@ -1037,7 +979,7 @@
       confirmar({ titulo: `Quitar a ${p.nombre}`, texto: 'Ya no va a poder entrar en este dispositivo. Lo que registró queda guardado con su nombre.', si: 'Quitar', alSi: () => {
         guardarPersonas(personas().filter((q) => q.id !== p.id));
         auditar('Persona quitada', p.nombre);
-        if (!dentro) pintarPerfiles();
+        if (!dentro) { L.sel = ''; vistaIngresar(); }
       } });
     };
   }
@@ -1163,28 +1105,66 @@
     } catch (e) { errorCompartir(e); }
   }
 
+  const CABEZA = (x, detalle) => `<div class="flex items-center gap-3 mb-4">${avatar(x, 'w-11 h-11')}<div class="min-w-0"><p class="text-sm font-semibold text-white truncate">${escH(nombreDe(x))}</p><p class="text-xs text-slate-400 truncate">${escH(detalle)}</p></div></div>`;
+  // "Cómo entro en este dispositivo": huella, PIN y correo, con la forma preferida
+  async function pintarAcceso(s) {
+    const caja = $('ncu-acceso'); if (!caja) return;
+    const puede = await bioDisponible(), x = s.x, cta = s.tipo === 'cuenta';
+    if (!caja.isConnected) return;
+    const tienePin = !!x.pin || !cta, pref = x.pref || (tienePin ? 'pin' : 'mail');
+    const B = 'px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer shrink-0 ';
+    const fila = (k, ic, t, d, hay, bt) => `<div class="flex flex-wrap items-center gap-2.5 py-3 border-t border-slate-800"><i data-lucide="${ic}" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+      <span class="flex-1 min-w-[8rem]"><b class="block text-sm text-white">${t}</b><small class="block text-xs text-slate-400 break-words">${d}</small></span>
+      ${hay && cta || (hay && puede && x.bio) ? `<button type="button" data-pref="${k}" aria-pressed="${pref === k}" class="${B}${pref === k ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-200'}">${pref === k ? 'Preferida' : 'Preferir'}</button>` : ''}${bt ? `<button type="button" data-hacer="${k}" class="${B}bg-slate-800 hover:bg-slate-700 text-slate-100">${bt}</button>` : ''}</div>`;
+    caja.innerHTML = `<p class="text-sm font-semibold text-white mb-2">Cómo entro en este dispositivo</p>
+      ${puede ? fila('bio', 'fingerprint', 'Huella o rostro', x.bio ? 'Activada en este dispositivo' : 'Con el lector de este dispositivo', !!x.bio, x.bio ? 'Quitar' : 'Activar') : ''}
+      ${fila('pin', 'grip', 'PIN', tienePin ? 'De 4 a 6 números' : 'Para entrar rápido', tienePin, tienePin ? 'Cambiar' : 'Crear')}
+      <form id="ncu-pin-form" class="hidden grid-cols-2 gap-2 pb-3">${x.pin || !cta ? `<div class="col-span-2">${campoPin('ncu-pin-actual', 'PIN actual', true)}</div>` : ''}${campoPin('ncu-pin-nuevo', 'PIN nuevo', true)}${campoPin('ncu-pin-otra', 'Repetilo', true)}<button type="submit" class="col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold cursor-pointer">Guardar PIN</button></form>
+      ${cta ? fila('mail', 'mail', x.proveedor === 'google' ? 'Google' : 'Correo y clave', escH(x.email || ''), true, '') : ''}`;
+    iconos();
+    caja.querySelectorAll('[data-pref]').forEach((b) => { b.onclick = () => { x.pref = b.dataset.pref; guardarQuien(s); pintarAcceso(s); }; });
+    caja.querySelectorAll('[data-hacer]').forEach((b) => { b.onclick = async () => {
+      if (b.dataset.hacer === 'pin') { const f = $('ncu-pin-form'); f.classList.toggle('hidden'); f.classList.toggle('grid'); return; }
+      if (x.bio) { delete x.bio; if (x.pref === 'bio') delete x.pref; guardarQuien(s); auditar('Huella quitada', nombreDe(x)); }
+      else { try { await registrarBio(s); auditar('Huella activada', nombreDe(x)); toast('Listo: la próxima vez entrás con tu huella o rostro', 'success'); } catch (e) { toast(errorBio(e), 'warning'); } }
+      pintarAcceso(s);
+    }; });
+    $('ncu-pin-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const nue = $('ncu-pin-nuevo').value.trim(), act = $('ncu-pin-actual') ? $('ncu-pin-actual').value.trim() : '';
+      if ($('ncu-pin-actual') && !(cta ? (await sha256(s.id + ':' + act)) === x.pin : await pinPersonaOk(x, act))) { toast('El PIN actual no es correcto', 'warning'); return; }
+      if (!/^\d{4,6}$/.test(nue)) { toast('El PIN son 4 a 6 números', 'warning'); return; }
+      if (nue !== $('ncu-pin-otra').value.trim()) { toast('Los dos PIN no coinciden', 'warning'); return; }
+      x.pin = cta ? await sha256(s.id + ':' + nue) : await hashPersona(s.id, nue); guardarQuien(s);
+      auditar('Cambio de PIN', nombreDe(x)); toast('PIN guardado', 'success'); pintarAcceso(s);
+    };
+  }
+
   function abrirCuenta() { pintarCuenta(true); }
   async function pintarCuenta(abrir) {
     if (!abrir && (!$('modal-nube-cuenta') || $('modal-nube-cuenta').classList.contains('hidden'))) return;
     const c = uidActivo ? cuenta(uidActivo) : null;
     const est = textoEstado();
     if (!c) {
+      const yo = persona(sessionStorage.getItem(SESSION_PERSONA_KEY));
       const m = modal('modal-nube-cuenta', `
         <div class="flex items-center justify-between mb-3"><p class="text-base font-bold text-white">Mi cuenta y nube</p><button type="button" id="ncu-x" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        ${yo ? CABEZA(yo, yo.rol || '') + '<div id="ncu-acceso" class="mb-4"></div>' : ''}
         <p class="text-sm text-slate-300 mb-4">Estás usando la app <b>sin cuenta</b>: los datos quedan solo en este dispositivo y se pierden si se borra el navegador.</p>
         <p class="text-sm text-slate-300 mb-5">Con una cuenta (Google o email) tus datos se guardan en tu nube privada y los ves en todos tus dispositivos. Nadie más los ve.</p>
-        ${sessionStorage.getItem(SESSION_PERSONA_KEY) ? '<button type="button" id="ncu-perfil" class="w-full mb-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold cursor-pointer">Configurar mi perfil</button>' : ''}
+        ${sessionStorage.getItem(SESSION_PERSONA_KEY) ? '<button type="button" id="ncu-perfil" class="w-full mb-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold cursor-pointer">Cambiar nombre, rol o color</button>' : ''}
         <button type="button" id="ncu-ingresar" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer flex items-center justify-center gap-2"><i data-lucide="cloud" class="w-4 h-4"></i> Ingresar o crear mi cuenta</button>`);
       $('ncu-x').onclick = () => cerrar('modal-nube-cuenta');
+      if (yo) pintarAcceso({ tipo: 'persona', id: yo.id, x: yo });
       if ($('ncu-perfil')) $('ncu-perfil').onclick = () => { cerrar('modal-nube-cuenta'); editarPersona(sessionStorage.getItem(SESSION_PERSONA_KEY)); };
       $('ncu-ingresar').onclick = () => { cerrar('modal-nube-cuenta'); auditar('Salida del sistema'); activeOperator = null; sessionStorage.removeItem(SESSION_STORAGE_KEY); $('main-app-shell').classList.add('hidden'); $('auth-screen').classList.remove('hidden'); mostrarVista('inicio'); };
       return m;
     }
-    const bio = await bioDisponible();
     const r = resumenSinCuenta();
     modal('modal-nube-cuenta', `
       <div class="flex items-center justify-between mb-3"><p class="text-base font-bold text-white">Mi cuenta y nube</p><button type="button" id="ncu-x" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 cursor-pointer" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>
       <div class="flex items-center gap-2 text-xs px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 mb-4"><span class="w-2 h-2 rounded-full ${est.color}"></span><span class="text-slate-200 flex-1">${escH(est.largo)}</span></div>
+      ${CABEZA(c, c.rol || 'En la nube')}
       <form id="ncu-ficha" class="space-y-3">
         <div class="grid grid-cols-2 gap-2">
           <div class="min-w-0"><label class="${LABEL}">Nombre</label><input id="ncu-nombre" class="${INPUT_M}" value="${escH(c.nombre || '')}" required /></div>
@@ -1197,16 +1177,10 @@
       </form>
       ${usuarioFB && usuarioFB.emailVerified === false ? `<div class="mt-4 p-3 rounded-xl border border-amber-500/40 text-sm text-slate-200">Confirmá tu email para ver las salas que te compartan.
         <div class="flex gap-2 mt-2.5"><button type="button" id="ncu-reenviar" class="flex-1 py-2 rounded-lg bg-slate-800 text-xs font-semibold cursor-pointer">Reenviar correo</button><button type="button" id="ncu-confirme" class="flex-1 py-2 rounded-lg bg-slate-800 text-xs font-semibold text-emerald-300 cursor-pointer">Ya lo confirmé</button></div></div>` : ''}
-      <div class="border-t border-slate-800 my-4"></div>
+      <div id="ncu-acceso" class="mt-5"></div>
+      <div class="border-t border-slate-800 mb-4"></div>
       <div class="space-y-2">
         ${r ? `<button type="button" id="ncu-migrar" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-100 text-left cursor-pointer"><i data-lucide="cloud-upload" class="w-4 h-4 text-sky-400 shrink-0"></i><span class="min-w-0">Subir los datos sin cuenta de este dispositivo<span class="block text-[11px] text-slate-400">${escH(r.texto)}</span></span></button>` : ''}
-        ${bio ? `<button type="button" id="ncu-bio" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-100 text-left cursor-pointer"><i data-lucide="fingerprint" class="w-4 h-4 text-emerald-400 shrink-0"></i>${c.bio ? 'Quitar huella / rostro de este dispositivo' : 'Activar huella / rostro en este dispositivo'}</button>` : ''}
-        <button type="button" id="ncu-pin" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-100 text-left cursor-pointer"><i data-lucide="key-round" class="w-4 h-4 text-amber-400 shrink-0"></i>Cambiar mi PIN</button>
-        <form id="ncu-pin-form" class="hidden grid grid-cols-3 gap-2">
-          <input id="ncu-pin-actual" type="password" inputmode="numeric" maxlength="6" placeholder="Actual" class="${INPUT_M} font-mono text-center" required />
-          <input id="ncu-pin-nuevo" type="password" inputmode="numeric" maxlength="6" placeholder="Nuevo" class="${INPUT_M} font-mono text-center" required />
-          <button type="submit" class="rounded-xl bg-emerald-600 text-white text-sm font-semibold cursor-pointer">Guardar</button>
-        </form>
         <button type="button" id="ncu-salir" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-rose-300 text-left cursor-pointer"><i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>Cerrar sesión de la cuenta en este dispositivo</button>
       </div>
       <p class="text-[11px] text-slate-500 mt-4">Tus datos son privados: nadie más los ve, salvo las salas que decidas compartir.</p>`);
@@ -1232,22 +1206,7 @@
       toast('Ficha guardada', 'success');
     };
     if ($('ncu-migrar')) $('ncu-migrar').onclick = () => { cerrar('modal-nube-cuenta'); migrar(uidActivo); };
-    if ($('ncu-bio')) $('ncu-bio').onclick = async () => {
-      if (c.bio) { delete c.bio; guardarCuenta(c); toast('Huella / rostro quitado de este dispositivo', 'info'); }
-      else { try { await registrarBio(c); toast('Listo: ya podés abrir con huella o rostro', 'success'); } catch (e) { toast('No se pudo activar la huella o el rostro', 'warning'); } }
-      pintarCuenta();
-    };
-    $('ncu-pin').onclick = () => $('ncu-pin-form').classList.toggle('hidden');
-    $('ncu-pin-form').onsubmit = async (e) => {
-      e.preventDefault();
-      const act = $('ncu-pin-actual').value.trim(), nue = $('ncu-pin-nuevo').value.trim();
-      if (c.pin && (await sha256(c.uid + ':' + act)) !== c.pin) { toast('El PIN actual no es correcto', 'warning'); return; }
-      if (!/^\d{4,6}$/.test(nue)) { toast('El PIN nuevo debe tener entre 4 y 6 números', 'warning'); return; }
-      c.pin = await sha256(c.uid + ':' + nue); guardarCuenta(c);
-      $('ncu-pin-form').classList.add('hidden');
-      auditar('Cambio de PIN');
-      toast('PIN actualizado', 'success');
-    };
+    pintarAcceso({ tipo: 'cuenta', id: c.uid, x: c });
     $('ncu-salir').onclick = () => { cerrar('modal-nube-cuenta'); cerrarSesionCuenta(); };
   }
 
@@ -1271,7 +1230,6 @@
 
   // ==================== Arranque ====================
   function iniciar() {
-    inyectarLogin();
     const uidSesion = sessionStorage.getItem(SESSION_UID_KEY);
     if (uidSesion && activeOperator) uidActivo = null; // se confirma cuando Firebase responde (alCambiarAuth)
     mostrarVista('inicio');
@@ -1281,12 +1239,12 @@
 
   window.HashishiNube = {
     mostrarLogin: () => mostrarVista('inicio'),
-    alGuardar, alAuditar, enDesbloqueo, desbloquearConPin, bloquear, abrirCuenta, cerrarSesionCuenta,
+    alGuardar, alAuditar, bloquear, abrirCuenta, cerrarSesionCuenta,
     activa: () => !!uidActivo || !!sessionStorage.getItem(SESSION_UID_KEY),
     estado: () => ({ uid: uidActivo, listo, pendientes, enLinea, clave: STORAGE_KEY }),
-    salaBadge, abrirCompartir, antesDeEliminarSala, entrarPersona, abrirPerfiles
+    salaBadge, abrirCompartir, antesDeEliminarSala
   };
   // La pantalla de ingreso se arma enseguida (sin esperar a que cargue todo) para que no parpadee
-  try { inyectarLogin(); pintarPerfiles(); } catch (e) {}
+  try { mostrarVista('inicio'); } catch (e) { console.warn('Ingreso', e); }
   if (document.readyState === 'complete') iniciar(); else window.addEventListener('load', iniciar);
 })();
